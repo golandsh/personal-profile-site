@@ -1,11 +1,67 @@
+// @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_GEMINI_MODEL } from "@/lib/env";
 import {
   GeminiError,
-  OUT_OF_CREDITS_STATIC_REPLY,
+  TRUNCATED_REPLY_NOTICE,
   type GeminiClient,
+  type GeminiResponse,
   requestGeminiDigitalTwinReply,
 } from "@/lib/gemini";
+import type { ChatMessageInput } from "@/lib/digital-twin-types";
+
+const HI: readonly ChatMessageInput[] = [{ role: "user", content: "Hi" }];
+const QUOTA_MESSAGE =
+  "You exceeded your current quota, please check your plan and billing details.";
+
+/** Mirrors the SDK, which puts the JSON response body in `Error.message`. */
+function createQuotaErrorBody(quotaId: string): string {
+  return JSON.stringify({
+    error: {
+      code: 429,
+      status: "RESOURCE_EXHAUSTED",
+      message: QUOTA_MESSAGE,
+      details: [
+        {
+          "@type": "type.googleapis.com/google.rpc.QuotaFailure",
+          violations: [{ quotaId }],
+        },
+        {
+          "@type": "type.googleapis.com/google.rpc.RetryInfo",
+          retryDelay: "12s",
+        },
+      ],
+    },
+  });
+}
+
+function createRejectingClient(error: Error): GeminiClient {
+  return {
+    generateContent: vi
+      .fn<GeminiClient["generateContent"]>()
+      .mockRejectedValue(error),
+  };
+}
+
+function createResolvingClient(response: GeminiResponse): GeminiClient {
+  return {
+    generateContent: vi
+      .fn<GeminiClient["generateContent"]>()
+      .mockResolvedValue(response),
+  };
+}
+
+/** Never resolves; rejects only when the supplied signal aborts. */
+function createHangingClient(): GeminiClient {
+  return {
+    generateContent: ({ config }) =>
+      new Promise((_resolve, reject) => {
+        config.abortSignal.addEventListener("abort", () => {
+          reject(new Error("socket closed"));
+        });
+      }),
+  };
+}
 
 describe("gemini client", () => {
   const originalKey = process.env.CHAT_MODEL_API_KEY;
@@ -124,25 +180,91 @@ describe("gemini client", () => {
         client: abortClient,
       }),
     ).rejects.toMatchObject({ code: "timeout" });
+  });
 
-    const creditsError = Object.assign(
-      new Error(
-        "You exceeded your current quota, please check your plan and billing details.",
-      ),
-      { status: 429 },
-    );
-    const creditsClient: GeminiClient = {
-      generateContent: vi
-        .fn<GeminiClient["generateContent"]>()
-        .mockRejectedValue(creditsError),
-    };
-    await expect(
-      requestGeminiDigitalTwinReply([{ role: "user", content: "Hi" }], {
-        client: creditsClient,
-      }),
-    ).rejects.toMatchObject({
+  it.each([
+    {
+      name: "per-minute quota with billing wording",
+      status: 429,
+      message: createQuotaErrorBody("GenerateRequestsPerMinutePerProjectPerModel-FreeTier"),
+      code: "rate-limited",
+    },
+    {
+      name: "generic quota wording without structured details",
+      status: 429,
+      message: QUOTA_MESSAGE,
+      code: "rate-limited",
+    },
+    {
+      name: "per-day quota",
+      status: 429,
+      message: createQuotaErrorBody("GenerateRequestsPerDayPerProjectPerModel-FreeTier"),
       code: "credits-exhausted",
-      message: OUT_OF_CREDITS_STATIC_REPLY,
+    },
+    {
+      name: "depleted prepayment credits",
+      status: 429,
+      message: "Your prepayment credits are depleted.",
+      code: "credits-exhausted",
+    },
+    {
+      name: "HTTP 402",
+      status: 402,
+      message: "Payment Required",
+      code: "credits-exhausted",
+    },
+    {
+      name: "unrelated error that merely mentions credit",
+      status: 500,
+      message: "Failed to load credit-card formatter",
+      code: "upstream-error",
+    },
+  ])("classifies $name as $code", async ({ status, message, code }) => {
+    const client = createRejectingClient(
+      Object.assign(new Error(message), { status }),
+    );
+
+    await expect(
+      requestGeminiDigitalTwinReply(HI, { client }),
+    ).rejects.toMatchObject({ code, upstreamStatus: status });
+  });
+
+  it("marks replies cut off by the token limit instead of presenting them as complete", async () => {
+    const result = await requestGeminiDigitalTwinReply(HI, {
+      client: createResolvingClient({
+        text: "I led the",
+        candidates: [{ finishReason: "MAX_TOKENS" }],
+      }),
     });
+
+    expect(result.reply).toBe(`I led the\n\n${TRUNCATED_REPLY_NOTICE}`);
+  });
+
+  it.each([
+    { candidates: [{ finishReason: "SAFETY" }] },
+    { promptFeedback: { blockReason: "PROHIBITED_CONTENT" } },
+  ])("reports blocked content separately from empty replies: %j", async (response) => {
+    await expect(
+      requestGeminiDigitalTwinReply(HI, {
+        client: createResolvingClient(response),
+      }),
+    ).rejects.toMatchObject({ code: "blocked" });
+  });
+
+  it("aborts the model call on client disconnect and on timeout, with distinct codes", async () => {
+    const clientAbort = new AbortController();
+    const pending = requestGeminiDigitalTwinReply(HI, {
+      client: createHangingClient(),
+      signal: clientAbort.signal,
+    });
+    clientAbort.abort();
+    await expect(pending).rejects.toMatchObject({ code: "client-aborted" });
+
+    await expect(
+      requestGeminiDigitalTwinReply(HI, {
+        client: createHangingClient(),
+        timeoutMs: 5,
+      }),
+    ).rejects.toMatchObject({ code: "timeout" });
   });
 });

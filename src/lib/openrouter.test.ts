@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { buildDigitalTwinSystemPrompt } from "@/lib/digital-twin-prompt";
 import {
@@ -235,5 +236,25 @@ describe("openrouter client & system prompt", () => {
         retryDelayMs: 0,
       }),
     ).rejects.toMatchObject({ code: "timeout" });
+  });
+
+  it("cancels the upstream request when the client disconnects", async () => {
+    const clientAbort = new AbortController();
+    const hangingFetch = vi.fn<typeof fetch>().mockImplementation(
+      (_input, init) =>
+        new Promise((_resolve, reject) => {
+          init?.signal?.addEventListener("abort", () => {
+            reject(new Error("socket closed"));
+          });
+        }),
+    );
+
+    const pending = requestDigitalTwinReply([{ role: "user", content: "Hi" }], {
+      fetchImpl: hangingFetch,
+      signal: clientAbort.signal,
+    });
+    clientAbort.abort();
+
+    await expect(pending).rejects.toMatchObject({ code: "client-aborted" });
   });
 });

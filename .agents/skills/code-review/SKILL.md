@@ -28,6 +28,7 @@ Decide how to run this skill based on change size and complexity:
 - [ ] No unsafe `as SomeType` casts bypassing validation; external inputs use `unknown` + narrowing or runtime schema validation.
 - [ ] No unnecessary non-null assertions (`!`) where proper narrowing or optional handling is safer.
 - [ ] Exported functions, Route Handlers, Server Actions, and component props have clear, narrow types (prefer discriminated unions, `readonly`, `satisfies`, and exhaustive `switch` checks).
+- [ ] All source, config, and test files are TypeScript (`.ts` / `.tsx`); no new `.js`/`.jsx` files unless tooling requires them.
 
 ### 2. Next.js App Router & React Correctness
 - [ ] Components default to **Server Components**; `"use client"` is pushed down to the smallest leaf component that actually needs hooks, state, or browser APIs.
@@ -39,7 +40,10 @@ Decide how to run this skill based on change size and complexity:
 
 ### 3. Clean Code & Maintainability
 - [ ] Functions and components have a single, clear responsibility; avoid deep nesting via early returns / guard clauses.
+- [ ] No duplicated logic: extract a shared helper when the same block repeats.
+- [ ] No overly defensive code (redundant `instanceof` checks, broad `try/catch`); handle exceptions at real I/O or protocol boundaries.
 - [ ] Clear, domain-accurate naming; no magic numbers/strings without named constants.
+- [ ] Comments explain *why*, not *what*.
 - [ ] Errors are handled explicitly — no empty `catch {}` blocks or swallowed promises.
 - [ ] No dead code, commented-out blocks, unused imports/variables, or leftover debug `console.log` statements.
 - [ ] Changes are tightly scoped to the user's request without unrelated churn.

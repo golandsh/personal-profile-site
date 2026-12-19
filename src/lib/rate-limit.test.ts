@@ -61,15 +61,15 @@ describe("rate-limit", () => {
     expect(limiter.check("anonymous").allowed).toBe(false);
   });
 
-  it("prefers edge-overwritten headers and falls back to rightmost x-forwarded-for or anonymous", () => {
+  it("ignores client-spoofable cf-connecting-ip, prefers Vercel headers, and falls back to rightmost x-forwarded-for or anonymous", () => {
     expect(
       extractClientKey(
         new Headers({
           "cf-connecting-ip": "203.0.113.5",
-          "x-forwarded-for": "1.2.3.4, 198.51.100.7",
+          "x-vercel-forwarded-for": "198.51.100.7",
         }),
       ),
-    ).toBe("203.0.113.5");
+    ).toBe("198.51.100.7");
     expect(
       extractClientKey(
         new Headers({

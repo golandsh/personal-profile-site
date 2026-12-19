@@ -66,6 +66,7 @@ For every non-trivial function or component, explicitly check and test relevant 
 - **Async & Concurrency**: rejected promises, network timeouts, out-of-order responses, double-clicks / duplicate submissions.
 - **Determinism**: use fake timers (`vi.useFakeTimers()`) or injected clocks/randomness — never depend on live wall-clock time or local timezone.
 - **Security-Relevant Cases**: untrusted input rejected by validators, XSS payloads rendered as escaped text, unauthorized actions blocked.
+- **Injection & SSRF**: where applicable, prompt delimiters are stripped, untrusted fields cannot overwrite trusted ones, and loopback, private, link-local, and cloud metadata addresses are rejected for user-influenced URLs.
 - **Regression Tests**: Every bug fix must include a test that fails before the fix and passes after.
 
 ## Test Structure & Anti-Patterns
@@ -77,6 +78,7 @@ For every non-trivial function or component, explicitly check and test relevant 
   - Over-mocking internal modules (mock only external boundaries: network, database, clock, `next/navigation`).
   - Large brittle snapshots used in place of specific behavioral assertions.
   - Shared mutable state across tests (always reset mocks/state in `beforeEach`/`afterEach`).
+  - Leaking environment changes: restore any modified `process.env` values in `afterEach`.
 
 ## Verification Procedure (Mandatory)
 

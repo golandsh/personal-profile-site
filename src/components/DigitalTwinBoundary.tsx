@@ -1,6 +1,7 @@
 "use client";
 
-import { Component, type ErrorInfo, type ReactNode } from "react";
+import { Component, type ReactNode } from "react";
+import { setDigitalTwinAvailability } from "@/lib/digital-twin-availability";
 
 interface DigitalTwinBoundaryProps {
   readonly children: ReactNode;
@@ -27,8 +28,9 @@ export class DigitalTwinBoundary extends Component<
     return { hasError: true };
   }
 
-  componentDidCatch(_error: Error, _errorInfo: ErrorInfo): void {
-    // Intentionally swallow to keep the main profile site operational
+  componentDidCatch(): void {
+    // React already logs the caught error; hide the buttons that open the chat.
+    setDigitalTwinAvailability(false);
   }
 
   render(): ReactNode {

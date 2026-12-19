@@ -11,9 +11,24 @@ export interface ChatMessageInput {
   readonly content: string;
 }
 
+const TRUNCATION_MARK = "…";
+
+/** Keeps a reply within the limit the API accepts for conversation history. */
+export function clampAssistantReply(reply: string): string {
+  if (reply.length <= MAX_ASSISTANT_MESSAGE_LENGTH) {
+    return reply;
+  }
+  return (
+    reply.slice(0, MAX_ASSISTANT_MESSAGE_LENGTH - TRUNCATION_MARK.length) +
+    TRUNCATION_MARK
+  );
+}
+
 /**
  * Keeps the most recent messages within both message-count and character budgets
  * so long assistant replies never trigger a 400 payload-limit error on follow-ups.
+ * The result starts with a user message, because some model APIs reject history
+ * that opens with an assistant turn.
  */
 export function trimConversationHistory(
   messages: readonly ChatMessageInput[],
@@ -29,17 +44,20 @@ export function trimConversationHistory(
     if (!entry) {
       continue;
     }
-    if (
-      selected.length > 0 &&
-      charCount + entry.content.length > maxTotalChars
-    ) {
+    const content =
+      entry.role === "assistant"
+        ? clampAssistantReply(entry.content)
+        : entry.content;
+    if (selected.length > 0 && charCount + content.length > maxTotalChars) {
       break;
     }
-    selected.push({ role: entry.role, content: entry.content });
-    charCount += entry.content.length;
+    selected.push({ role: entry.role, content });
+    charCount += content.length;
   }
 
-  return selected.reverse();
+  selected.reverse();
+  const firstUserIndex = selected.findIndex((entry) => entry.role === "user");
+  return firstUserIndex === -1 ? [] : selected.slice(firstUserIndex);
 }
 
 export interface DigitalTwinSuccess {

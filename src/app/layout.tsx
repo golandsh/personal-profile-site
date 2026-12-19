@@ -1,39 +1,38 @@
 import type { Metadata, Viewport } from "next";
-import {
-  JetBrains_Mono,
-  Plus_Jakarta_Sans,
-  Space_Grotesk,
-} from "next/font/google";
+import localFont from "next/font/local";
 import type { ReactElement, ReactNode } from "react";
 import { DigitalTwinBoundary } from "@/components/DigitalTwinBoundary";
 import { DigitalTwinChat } from "@/components/DigitalTwinChat";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
 import { PROFILE } from "@/data/profile";
+import { getSiteUrl } from "@/lib/env";
 import "./globals.css";
 
-const spaceGrotesk = Space_Grotesk({
-  subsets: ["latin"],
+// Self-hosted variable fonts (latin subset), so builds never depend on Google Fonts.
+const spaceGrotesk = localFont({
+  src: "./fonts/space-grotesk.woff2",
   variable: "--font-space-grotesk",
-  weight: ["500", "600", "700"],
+  weight: "500 700",
   display: "swap",
 });
 
-const plusJakartaSans = Plus_Jakarta_Sans({
-  subsets: ["latin"],
+const plusJakartaSans = localFont({
+  src: "./fonts/plus-jakarta-sans.woff2",
   variable: "--font-jakarta",
-  weight: ["400", "500", "600", "700"],
+  weight: "400 700",
   display: "swap",
 });
 
-const jetBrainsMono = JetBrains_Mono({
-  subsets: ["latin"],
+const jetBrainsMono = localFont({
+  src: "./fonts/jetbrains-mono.woff2",
   variable: "--font-jetbrains-mono",
-  weight: ["400", "500", "600"],
+  weight: "400 600",
   display: "swap",
 });
 
 export const metadata: Metadata = {
+  metadataBase: getSiteUrl(),
   title: {
     default: `${PROFILE.name} — ${PROFILE.title}`,
     template: `%s | ${PROFILE.name}`,
@@ -50,6 +49,12 @@ export const metadata: Metadata = {
     "Payment Architecture",
     "Tel Aviv",
   ],
+  openGraph: {
+    type: "website",
+    siteName: PROFILE.name,
+    locale: "en_US",
+  },
+  twitter: { card: "summary_large_image" },
 };
 
 export const viewport: Viewport = {

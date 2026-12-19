@@ -8,6 +8,7 @@ import { PROFILE } from "@/data/profile";
 
 export const metadata: Metadata = {
   title: "Portfolio Archive",
+  alternates: { canonical: "/portfolio" },
   description:
     "Architecture dossiers, case studies, and future live project links by Shlomi Goland across visual editor engines, Recurly payment platforms, AWS serverless systems, and AI workflows.",
 };

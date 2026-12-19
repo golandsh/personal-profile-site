@@ -29,18 +29,23 @@ Decide how to run this skill based on risk and scope:
 - [ ] Sensitive server secrets do **not** use the `NEXT_PUBLIC_` prefix.
 - [ ] Environment variables are parsed/validated at startup with a typed schema (never unvalidated `process.env.X!`).
 - [ ] Server secrets are never passed as props from Server Components to Client Components (they serialize into the HTML payload).
+- [ ] Incoming secrets and tokens are compared in constant time (e.g., `crypto.timingSafeEqual`), never with `===`.
+- [ ] API keys and secrets are never accepted or sent in URL query strings.
+- [ ] Logs redact secrets and tokens, and never include raw request bodies or personal data in production.
 
 ### 2. Next.js Server / Client Boundary
 - [ ] Server-only modules (DB clients, secret SDKs, internal helpers) import `"server-only"` so they fail fast if accidentally imported into a Client Component.
 - [ ] Every **Route Handler** (`app/api/**/route.ts`) and **Server Action** (`"use server"`) treats incoming inputs as untrusted and validates them at runtime with a schema (TypeScript types are erased at runtime).
 - [ ] Authentication and authorization (including resource ownership checks) are enforced inside every protected Route Handler and Server Action — never rely solely on UI hiding or middleware alone.
 - [ ] Data passed from Server Components to Client Components is mapped to minimal public DTOs (no internal IDs, emails, hashes, or private metadata leaked).
+- [ ] No mass assignment: pick allowed fields explicitly, or spread untrusted input *before* trusted fields so it cannot overwrite them.
 
 ### 3. XSS, Injection & Unsafe Rendering
 - [ ] No `dangerouslySetInnerHTML`, `innerHTML`, `eval`, `new Function`, or `document.write`. If rendering rich text/Markdown, enforce strict allowlist sanitization (e.g., `rehype-sanitize` / DOMPurify) and test with XSS payloads.
 - [ ] Dynamic `href` / `src` attributes sourced from external or user input reject `javascript:`, `vbscript:`, and unsafe `data:` URLs.
 - [ ] External links with `target="_blank"` include `rel="noopener noreferrer"`.
 - [ ] Database queries use parameterized statements / ORM bindings — zero string concatenation with user input.
+- [ ] User-controlled text interpolated into LLM prompts is sanitized (strip delimiters and line breaks used by prompt tags), and sensitive actions are enforced in code, not only by prompt instructions.
 - [ ] No shell execution (`child_process.exec`) with interpolated user input.
 
 ### 4. SSRF, Open Redirects & Path Traversal
@@ -55,6 +60,7 @@ Decide how to run this skill based on risk and scope:
   - `X-Frame-Options: DENY` (or CSP `frame-ancestors 'none'`)
   - `Permissions-Policy` restricting unused browser APIs
   - `Content-Security-Policy` where feasible without breaking app functionality
+  - `Strict-Transport-Security` (HSTS), set here or confirmed at the hosting platform
 - [ ] Cookies carrying sessions/tokens set `HttpOnly`, `Secure`, and `SameSite=Lax` (or `Strict`).
 - [ ] CORS does not combine `Access-Control-Allow-Origin: *` with `Access-Control-Allow-Credentials: true`.
 - [ ] Public mutating endpoints (e.g., contact forms) enforce input length limits, content-type checks, and rate limiting / abuse protection.

@@ -1,10 +1,20 @@
 import "server-only";
 import { GoogleGenAI, type Content } from "@google/genai";
+import { z } from "zod";
 import { buildDigitalTwinSystemPrompt } from "@/lib/digital-twin-prompt";
 import type { ChatMessageInput } from "@/lib/digital-twin-schema";
 import { MissingEnvError, getGeminiEnv } from "@/lib/env";
+import {
+  ProviderError,
+  type ProviderErrorDetails,
+} from "@/lib/provider-error";
+import { ABORT_MESSAGES, createRequestDeadline } from "@/lib/request-deadline";
 
 export const GEMINI_TIMEOUT_MS = 25_000;
+/** Leaves headroom for models that count thinking tokens against the limit. */
+export const GEMINI_MAX_OUTPUT_TOKENS = 2_048;
+export const TRUNCATED_REPLY_NOTICE =
+  "(This answer was cut short. Ask me to continue.)";
 export const OUT_OF_CREDITS_STATIC_REPLY =
   "Shlomi either forgot to top up the funds or he is just cheap 😄";
 
@@ -13,22 +23,31 @@ export type GeminiErrorCode =
   | "credits-exhausted"
   | "rate-limited"
   | "timeout"
+  | "client-aborted"
+  | "blocked"
   | "upstream-error"
   | "invalid-response";
 
-export class GeminiError extends Error {
-  readonly code: GeminiErrorCode;
-
-  constructor(code: GeminiErrorCode, message: string) {
-    super(message);
-    this.name = "GeminiError";
-    this.code = code;
+export class GeminiError extends ProviderError<GeminiErrorCode> {
+  constructor(
+    code: GeminiErrorCode,
+    message: string,
+    details?: ProviderErrorDetails,
+  ) {
+    super("GeminiError", code, message, details);
   }
 }
 
 export interface GeminiReply {
   readonly reply: string;
   readonly model: string;
+}
+
+/** The subset of the SDK response this module relies on. */
+export interface GeminiResponse {
+  readonly text?: string;
+  readonly candidates?: readonly { readonly finishReason?: string }[];
+  readonly promptFeedback?: { readonly blockReason?: string };
 }
 
 export interface GeminiClient {
@@ -41,12 +60,13 @@ export interface GeminiClient {
       readonly maxOutputTokens: number;
       readonly abortSignal: AbortSignal;
     };
-  }) => Promise<{ readonly text?: string }>;
+  }) => Promise<GeminiResponse>;
 }
 
 export interface RequestGeminiOptions {
   readonly client?: GeminiClient;
   readonly timeoutMs?: number;
+  readonly signal?: AbortSignal;
 }
 
 function getHttpStatusFromError(error: unknown): number | null {
@@ -59,31 +79,95 @@ function getHttpStatusFromError(error: unknown): number | null {
   return null;
 }
 
+const BLOCKED_FINISH_REASONS: ReadonlySet<string> = new Set([
+  "SAFETY",
+  "BLOCKLIST",
+  "PROHIBITED_CONTENT",
+  "SPII",
+  "RECITATION",
+]);
+
 const CREDITS_EXHAUSTED_PATTERNS = [
-  "exceeded your current quota",
   "insufficient_quota",
-  "billing",
-  "credit",
   "payment required",
   "out of funds",
+  "out of credits",
   "spending cap",
+  "credits are depleted",
 ] as const;
 
+const GeminiErrorBodySchema = z.object({
+  error: z.object({
+    details: z.array(
+      z.object({
+        violations: z
+          .array(z.object({ quotaId: z.string().optional() }))
+          .optional(),
+      }),
+    ),
+  }),
+});
+
+/** The SDK puts the JSON response body in `Error.message`. */
+function getQuotaIds(message: string): readonly string[] {
+  let body: unknown;
+  try {
+    body = JSON.parse(message);
+  } catch {
+    return [];
+  }
+  const parsed = GeminiErrorBodySchema.safeParse(body);
+  if (!parsed.success) {
+    return [];
+  }
+  return parsed.data.error.details.flatMap((detail) =>
+    (detail.violations ?? []).flatMap(({ quotaId }) =>
+      quotaId ? [quotaId] : [],
+    ),
+  );
+}
+
+/**
+ * Gemini words short per-minute limits as "exceeded your current quota…
+ * billing details" too, so that text alone is not proof of missing funds.
+ */
 function isCreditsExhaustedError(error: unknown): boolean {
-  const status = getHttpStatusFromError(error);
-  if (status === 402) {
+  if (getHttpStatusFromError(error) === 402) {
     return true;
   }
-
-  const message =
-    error instanceof Error ? error.message.toLowerCase() : "";
-  if (message.length === 0) {
+  if (!(error instanceof Error)) {
     return false;
   }
 
-  return CREDITS_EXHAUSTED_PATTERNS.some((pattern) =>
-    message.includes(pattern),
+  const message = error.message.toLowerCase();
+  return (
+    getQuotaIds(error.message).some((quotaId) => quotaId.includes("PerDay")) ||
+    CREDITS_EXHAUSTED_PATTERNS.some((pattern) => message.includes(pattern))
   );
+}
+
+function extractReply(response: GeminiResponse): string {
+  const finishReason = response.candidates?.[0]?.finishReason;
+  if (
+    response.promptFeedback?.blockReason ||
+    (finishReason && BLOCKED_FINISH_REASONS.has(finishReason))
+  ) {
+    throw new GeminiError(
+      "blocked",
+      "I can't answer that one. Please try a different question.",
+    );
+  }
+
+  const text = response.text?.trim() ?? "";
+  if (text.length === 0) {
+    throw new GeminiError(
+      "invalid-response",
+      "The AI model returned an empty response. Please try rephrasing your question.",
+    );
+  }
+  return finishReason === "MAX_TOKENS"
+    ? `${text}\n\n${TRUNCATED_REPLY_NOTICE}`
+    : text;
 }
 
 export async function requestGeminiDigitalTwinReply(
@@ -111,10 +195,7 @@ export async function requestGeminiDigitalTwinReply(
     new GoogleGenAI({ vertexai: false, apiKey: env.apiKey }).models;
 
   const timeoutMs = options.timeoutMs ?? GEMINI_TIMEOUT_MS;
-  const controller = new AbortController();
-  const timeoutHandle = setTimeout(() => {
-    controller.abort();
-  }, timeoutMs);
+  const deadline = createRequestDeadline(timeoutMs, options.signal);
 
   const contents: Content[] = messages.map((message) => ({
     role: message.role === "assistant" ? "model" : "user",
@@ -128,53 +209,47 @@ export async function requestGeminiDigitalTwinReply(
       config: {
         systemInstruction: buildDigitalTwinSystemPrompt(),
         temperature: 0.35,
-        maxOutputTokens: 1000,
-        abortSignal: controller.signal,
+        maxOutputTokens: GEMINI_MAX_OUTPUT_TOKENS,
+        abortSignal: deadline.signal,
       },
     });
 
-    const replyText = response.text?.trim() ?? "";
-    if (replyText.length === 0) {
-      throw new GeminiError(
-        "invalid-response",
-        "The AI model returned an empty response. Please try rephrasing your question.",
-      );
-    }
-
     return {
-      reply: replyText,
+      reply: extractReply(response),
       model: env.model,
     };
   } catch (error: unknown) {
     if (error instanceof GeminiError) {
       throw error;
     }
-    if (
-      controller.signal.aborted ||
-      (error instanceof Error && error.name === "AbortError")
-    ) {
-      throw new GeminiError(
-        "timeout",
-        "The Digital Twin took too long to respond. Please try again.",
-      );
+    const abortKind = deadline.classifyAbort(error);
+    if (abortKind) {
+      throw new GeminiError(abortKind, ABORT_MESSAGES[abortKind], {
+        cause: error,
+      });
     }
+    const status = getHttpStatusFromError(error);
+    const details = { upstreamStatus: status ?? undefined, cause: error };
     if (isCreditsExhaustedError(error)) {
       throw new GeminiError(
         "credits-exhausted",
         OUT_OF_CREDITS_STATIC_REPLY,
+        details,
       );
     }
-    if (getHttpStatusFromError(error) === 429) {
+    if (status === 429) {
       throw new GeminiError(
         "rate-limited",
         "The AI model is currently busy. Please wait a few seconds and try again.",
+        details,
       );
     }
     throw new GeminiError(
       "upstream-error",
       "The Digital Twin model is temporarily unavailable. Please try again shortly.",
+      details,
     );
   } finally {
-    clearTimeout(timeoutHandle);
+    deadline.clear();
   }
 }

@@ -3,6 +3,11 @@ import { z } from "zod";
 import { buildDigitalTwinSystemPrompt } from "@/lib/digital-twin-prompt";
 import type { ChatMessageInput } from "@/lib/digital-twin-schema";
 import { MissingEnvError, getN8nEnv } from "@/lib/env";
+import {
+  ProviderError,
+  type ProviderErrorDetails,
+} from "@/lib/provider-error";
+import { ABORT_MESSAGES, createRequestDeadline } from "@/lib/request-deadline";
 
 export const N8N_TIMEOUT_MS = 35_000;
 export const N8N_HEALTH_TIMEOUT_MS = 3_500;
@@ -13,16 +18,17 @@ export type N8nErrorCode =
   | "auth-error"
   | "rate-limited"
   | "timeout"
+  | "client-aborted"
   | "upstream-error"
   | "invalid-response";
 
-export class N8nError extends Error {
-  readonly code: N8nErrorCode;
-
-  constructor(code: N8nErrorCode, message: string) {
-    super(message);
-    this.name = "N8nError";
-    this.code = code;
+export class N8nError extends ProviderError<N8nErrorCode> {
+  constructor(
+    code: N8nErrorCode,
+    message: string,
+    details?: ProviderErrorDetails,
+  ) {
+    super("N8nError", code, message, details);
   }
 }
 
@@ -68,6 +74,7 @@ export interface N8nReply {
 export interface RequestN8nOptions {
   readonly fetchImpl?: typeof fetch;
   readonly timeoutMs?: number;
+  readonly signal?: AbortSignal;
 }
 
 export interface N8nHealthOptions {
@@ -156,10 +163,7 @@ export async function requestN8nDigitalTwinReply(
 
   const fetchImpl = options.fetchImpl ?? fetch;
   const timeoutMs = options.timeoutMs ?? N8N_TIMEOUT_MS;
-  const controller = new AbortController();
-  const timeoutHandle = setTimeout(() => {
-    controller.abort();
-  }, timeoutMs);
+  const deadline = createRequestDeadline(timeoutMs, options.signal);
 
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
@@ -183,7 +187,7 @@ export async function requestN8nDigitalTwinReply(
       method: "POST",
       headers,
       body,
-      signal: controller.signal,
+      signal: deadline.signal,
       cache: "no-store",
     });
 
@@ -191,6 +195,7 @@ export async function requestN8nDigitalTwinReply(
       throw new N8nError(
         "auth-error",
         "Digital Twin webhook authorization failed. Check N8N_WEBHOOK_SECRET.",
+        { upstreamStatus: response.status },
       );
     }
 
@@ -198,6 +203,7 @@ export async function requestN8nDigitalTwinReply(
       throw new N8nError(
         "rate-limited",
         "The Digital Twin is busy right now. Please wait a few seconds and try again.",
+        { upstreamStatus: response.status },
       );
     }
 
@@ -205,16 +211,21 @@ export async function requestN8nDigitalTwinReply(
       throw new N8nError(
         "upstream-error",
         "The Digital Twin workflow is temporarily unavailable. Please try again shortly.",
+        { upstreamStatus: response.status },
       );
     }
 
     let rawJson: unknown;
     try {
       rawJson = await response.json();
-    } catch {
+    } catch (error: unknown) {
+      if (deadline.signal.aborted) {
+        throw error;
+      }
       throw new N8nError(
         "invalid-response",
         "Received an unreadable response from the Digital Twin workflow.",
+        { cause: error },
       );
     }
 
@@ -244,20 +255,18 @@ export async function requestN8nDigitalTwinReply(
     if (error instanceof N8nError) {
       throw error;
     }
-    if (
-      controller.signal.aborted ||
-      (error instanceof Error && error.name === "AbortError")
-    ) {
-      throw new N8nError(
-        "timeout",
-        "The Digital Twin took too long to respond. Please try again.",
-      );
+    const abortKind = deadline.classifyAbort(error);
+    if (abortKind) {
+      throw new N8nError(abortKind, ABORT_MESSAGES[abortKind], {
+        cause: error,
+      });
     }
     throw new N8nError(
       "upstream-error",
       "Unable to reach the Digital Twin workflow right now.",
+      { cause: error },
     );
   } finally {
-    clearTimeout(timeoutHandle);
+    deadline.clear();
   }
 }

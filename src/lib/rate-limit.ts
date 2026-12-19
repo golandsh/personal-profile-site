@@ -101,12 +101,12 @@ function normalizeIpCandidate(rawValue: string | null): string | null {
 }
 
 /**
- * Prefers edge-overwritten single-IP headers over spoofable leftmost
+ * Prefers the single-IP headers set by Vercel over spoofable leftmost
  * `x-forwarded-for` values. Falls back to the rightmost proxy-appended entry.
+ * `cf-connecting-ip` is ignored: without Cloudflare in front, clients can set it.
  */
 export function extractClientKey(headers: Headers): string {
   const trustedSingleIp =
-    normalizeIpCandidate(headers.get("cf-connecting-ip")) ??
     normalizeIpCandidate(headers.get("x-vercel-forwarded-for")) ??
     normalizeIpCandidate(headers.get("x-real-ip"));
 

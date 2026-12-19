@@ -125,3 +125,23 @@ export function getN8nEnv(): N8nEnv {
     webhookSecret: rawSecret && rawSecret.length > 0 ? rawSecret : null,
   };
 }
+
+const DEFAULT_SITE_URL = "http://localhost:3000";
+
+/**
+ * Public origin for canonical and social-preview URLs. `SITE_URL` wins;
+ * otherwise Vercel's production domain is used.
+ */
+export function getSiteUrl(): URL {
+  const configured = process.env.SITE_URL?.trim();
+  if (configured) {
+    const result = HttpUrlSchema.safeParse(configured);
+    if (!result.success) {
+      throw new Error("SITE_URL is invalid");
+    }
+    return new URL(result.data);
+  }
+
+  const vercelHost = process.env.VERCEL_PROJECT_PRODUCTION_URL?.trim();
+  return new URL(vercelHost ? `https://${vercelHost}` : DEFAULT_SITE_URL);
+}

@@ -3,6 +3,11 @@ import { z } from "zod";
 import { buildDigitalTwinSystemPrompt } from "@/lib/digital-twin-prompt";
 import type { ChatMessageInput } from "@/lib/digital-twin-schema";
 import { MissingEnvError, getOpenRouterEnv } from "@/lib/env";
+import {
+  ProviderError,
+  type ProviderErrorDetails,
+} from "@/lib/provider-error";
+import { ABORT_MESSAGES, createRequestDeadline } from "@/lib/request-deadline";
 
 export const OPENROUTER_API_URL =
   "https://openrouter.ai/api/v1/chat/completions";
@@ -18,16 +23,17 @@ export type OpenRouterErrorCode =
   | "missing-api-key"
   | "rate-limited"
   | "timeout"
+  | "client-aborted"
   | "upstream-error"
   | "invalid-response";
 
-export class OpenRouterError extends Error {
-  readonly code: OpenRouterErrorCode;
-
-  constructor(code: OpenRouterErrorCode, message: string) {
-    super(message);
-    this.name = "OpenRouterError";
-    this.code = code;
+export class OpenRouterError extends ProviderError<OpenRouterErrorCode> {
+  constructor(
+    code: OpenRouterErrorCode,
+    message: string,
+    details?: ProviderErrorDetails,
+  ) {
+    super("OpenRouterError", code, message, details);
   }
 }
 
@@ -114,6 +120,7 @@ export interface RequestDigitalTwinOptions {
   readonly fetchImpl?: typeof fetch;
   readonly timeoutMs?: number;
   readonly retryDelayMs?: number;
+  readonly signal?: AbortSignal;
 }
 
 export async function requestDigitalTwinReply(
@@ -139,10 +146,7 @@ export async function requestDigitalTwinReply(
   const fetchImpl = options.fetchImpl ?? fetch;
   const timeoutMs = options.timeoutMs ?? OPENROUTER_TIMEOUT_MS;
   const retryDelayMs = options.retryDelayMs ?? OPENROUTER_RATE_LIMIT_RETRY_MS;
-  const controller = new AbortController();
-  const timeoutHandle = setTimeout(() => {
-    controller.abort();
-  }, timeoutMs);
+  const deadline = createRequestDeadline(timeoutMs, options.signal);
 
   const systemPrompt = buildDigitalTwinSystemPrompt();
   const requestBody = JSON.stringify({
@@ -172,17 +176,17 @@ export async function requestDigitalTwinReply(
       method: "POST",
       headers: requestHeaders,
       body: requestBody,
-      signal: controller.signal,
+      signal: deadline.signal,
       cache: "no-store",
     });
 
     if (response.status === 429) {
-      await waitForDelay(retryDelayMs, controller.signal);
+      await waitForDelay(retryDelayMs, deadline.signal);
       response = await fetchImpl(OPENROUTER_API_URL, {
         method: "POST",
         headers: requestHeaders,
         body: requestBody,
-        signal: controller.signal,
+        signal: deadline.signal,
         cache: "no-store",
       });
     }
@@ -191,6 +195,7 @@ export async function requestDigitalTwinReply(
       throw new OpenRouterError(
         "rate-limited",
         "The AI model is currently busy. Please wait a few seconds and try again.",
+        { upstreamStatus: response.status },
       );
     }
 
@@ -198,16 +203,21 @@ export async function requestDigitalTwinReply(
       throw new OpenRouterError(
         "upstream-error",
         "The Digital Twin model is temporarily unavailable. Please try again shortly.",
+        { upstreamStatus: response.status },
       );
     }
 
     let rawJson: unknown;
     try {
       rawJson = await response.json();
-    } catch {
+    } catch (error: unknown) {
+      if (deadline.signal.aborted) {
+        throw error;
+      }
       throw new OpenRouterError(
         "invalid-response",
         "Received an unreadable response from the AI model.",
+        { cause: error },
       );
     }
 
@@ -239,20 +249,18 @@ export async function requestDigitalTwinReply(
     if (error instanceof OpenRouterError) {
       throw error;
     }
-    if (
-      controller.signal.aborted ||
-      (error instanceof Error && error.name === "AbortError")
-    ) {
-      throw new OpenRouterError(
-        "timeout",
-        "The Digital Twin took too long to respond. Please try again.",
-      );
+    const abortKind = deadline.classifyAbort(error);
+    if (abortKind) {
+      throw new OpenRouterError(abortKind, ABORT_MESSAGES[abortKind], {
+        cause: error,
+      });
     }
     throw new OpenRouterError(
       "upstream-error",
       "Unable to reach the Digital Twin service right now.",
+      { cause: error },
     );
   } finally {
-    clearTimeout(timeoutHandle);
+    deadline.clear();
   }
 }

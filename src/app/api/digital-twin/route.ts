@@ -4,12 +4,14 @@ import {
   digitalTwinGlobalLimiter,
   digitalTwinRateLimiter,
 } from "@/lib/digital-twin-rate-limit";
+import { logDigitalTwinFailure } from "@/lib/digital-twin-log";
 import {
   DigitalTwinRequestSchema,
   MAX_REQUEST_BODY_BYTES,
   type DigitalTwinError,
   type DigitalTwinSuccess,
 } from "@/lib/digital-twin-schema";
+import { clampAssistantReply } from "@/lib/digital-twin-types";
 import { getActiveLlmProvider } from "@/lib/env";
 import {
   GeminiError,
@@ -18,11 +20,16 @@ import {
 } from "@/lib/gemini";
 import { N8nError, requestN8nDigitalTwinReply } from "@/lib/n8n";
 import { OpenRouterError, requestDigitalTwinReply } from "@/lib/openrouter";
+import { ProviderError } from "@/lib/provider-error";
 import { extractClientKey } from "@/lib/rate-limit";
+import { ABORT_MESSAGES } from "@/lib/request-deadline";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const maxDuration = 45;
+
+/** Non-standard but widely used status for "client closed request". */
+const CLIENT_CLOSED_REQUEST = 499;
 
 function jsonError(
   error: string,
@@ -65,6 +72,10 @@ function mapGeminiError(
       );
     case "rate-limited":
       return jsonError(error.message, 429, { "Retry-After": "10" });
+    case "blocked":
+      return jsonError(error.message, 422);
+    case "client-aborted":
+      return jsonError(error.message, CLIENT_CLOSED_REQUEST);
     case "timeout":
       return jsonError(error.message, 504);
     case "invalid-response":
@@ -88,6 +99,8 @@ function mapOpenRouterError(
       );
     case "rate-limited":
       return jsonError(error.message, 429, { "Retry-After": "10" });
+    case "client-aborted":
+      return jsonError(error.message, CLIENT_CLOSED_REQUEST);
     case "timeout":
       return jsonError(error.message, 504);
     case "invalid-response":
@@ -107,6 +120,8 @@ function mapN8nError(error: N8nError): NextResponse<DigitalTwinError> {
       return jsonError(error.message, 503);
     case "rate-limited":
       return jsonError(error.message, 429, { "Retry-After": "5" });
+    case "client-aborted":
+      return jsonError(error.message, CLIENT_CLOSED_REQUEST);
     case "timeout":
       return jsonError(error.message, 504);
     case "invalid-response":
@@ -174,15 +189,6 @@ export async function POST(
     );
   }
 
-  const globalLimit = digitalTwinGlobalLimiter.check("global");
-  if (!globalLimit.allowed) {
-    return jsonError(
-      "Digital Twin is experiencing high demand. Please retry shortly.",
-      429,
-      { "Retry-After": String(globalLimit.retryAfterSeconds) },
-    );
-  }
-
   const contentType = request.headers.get("content-type")?.toLowerCase() ?? "";
   const mediaType = contentType.split(";")[0]?.trim() ?? "";
   if (mediaType !== "application/json") {
@@ -225,6 +231,20 @@ export async function POST(
     );
   }
 
+  if (request.signal.aborted) {
+    return jsonError(ABORT_MESSAGES["client-aborted"], CLIENT_CLOSED_REQUEST);
+  }
+
+  // Counted only for valid requests, so junk traffic cannot use up the shared quota.
+  const globalLimit = digitalTwinGlobalLimiter.check("global");
+  if (!globalLimit.allowed) {
+    return jsonError(
+      "Digital Twin is experiencing high demand. Please retry shortly.",
+      429,
+      { "Retry-After": String(globalLimit.retryAfterSeconds) },
+    );
+  }
+
   const releaseConcurrencySlot = digitalTwinConcurrencyLimiter.tryAcquire();
   if (!releaseConcurrencySlot) {
     return jsonError(
@@ -234,18 +254,30 @@ export async function POST(
     );
   }
 
+  const provider = getActiveLlmProvider();
+  const providerOptions = { signal: request.signal };
+  const startedAt = Date.now();
+
   try {
-    const provider = getActiveLlmProvider();
     let result: { readonly reply: string; readonly model: string };
     switch (provider) {
       case "gemini":
-        result = await requestGeminiDigitalTwinReply(validated.data.messages);
+        result = await requestGeminiDigitalTwinReply(
+          validated.data.messages,
+          providerOptions,
+        );
         break;
       case "n8n":
-        result = await requestN8nDigitalTwinReply(validated.data.messages);
+        result = await requestN8nDigitalTwinReply(
+          validated.data.messages,
+          providerOptions,
+        );
         break;
       case "openrouter":
-        result = await requestDigitalTwinReply(validated.data.messages);
+        result = await requestDigitalTwinReply(
+          validated.data.messages,
+          providerOptions,
+        );
         break;
       default: {
         const exhaustive: never = provider;
@@ -255,7 +287,7 @@ export async function POST(
 
     return NextResponse.json(
       {
-        reply: result.reply,
+        reply: clampAssistantReply(result.reply),
         model: result.model,
       },
       {
@@ -266,6 +298,13 @@ export async function POST(
       },
     );
   } catch (error: unknown) {
+    if (!(error instanceof ProviderError && error.code === "client-aborted")) {
+      logDigitalTwinFailure({
+        provider,
+        error,
+        durationMs: Date.now() - startedAt,
+      });
+    }
     if (error instanceof GeminiError) {
       return mapGeminiError(error);
     }

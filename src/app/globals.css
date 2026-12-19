@@ -30,11 +30,12 @@
   --ink-primary: light-dark(#0f172a, #f4f7fb);
   --ink-secondary: light-dark(#334155, #cbd5e1);
   --ink-muted: light-dark(#475569, #94a3b8);
+  --ink-warning: light-dark(#92400e, #fbbf24);
 
   --accent-ink: light-dark(#0e7490, #22d3ee);
   --accent-ink-strong: light-dark(#155e75, #67e8f9);
-  --accent-solid: light-dark(#0891b2, #67e8f9);
-  --accent-solid-hover: light-dark(#0e7490, #b8ff3b);
+  --accent-solid: light-dark(#0e7490, #67e8f9);
+  --accent-solid-hover: light-dark(#155e75, #b8ff3b);
   --accent-on-solid: light-dark(#ffffff, #020617);
   --accent-soft: light-dark(rgba(8, 145, 178, 0.1), rgba(34, 211, 238, 0.12));
   --accent-volt: light-dark(#3f6212, #b8ff3b);

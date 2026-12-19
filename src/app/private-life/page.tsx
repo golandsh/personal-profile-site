@@ -6,6 +6,7 @@ import { PrivateLifeSection } from "@/components/PrivateLifeSection";
 
 export const metadata: Metadata = {
   title: "Private Life",
+  alternates: { canonical: "/private-life" },
   description:
     "Hobbies, interests, and personal life photos from Shlomi Goland (currently under construction).",
 };

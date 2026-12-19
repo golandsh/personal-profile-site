@@ -25,4 +25,4 @@ pnpm test          # Vitest unit & component suite
 
 ## Environment
 
-Local secrets live in `.env` (gitignored). Set `CHAT_MODEL_API_KEY` in `.env` (and in Vercel Environment Variables) for the Digital Twin AI chat. Never expose private secrets via `NEXT_PUBLIC_`.
+Local secrets live in `.env` (gitignored). Set `CHAT_MODEL_API_KEY` in `.env` (and in Vercel Environment Variables) for the Digital Twin AI chat. Optionally set `SITE_URL` to the public origin used in canonical and social-preview links; it defaults to the Vercel production domain. Never expose private secrets via `NEXT_PUBLIC_`.

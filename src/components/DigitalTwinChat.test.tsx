@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
+import userEvent, { type UserEvent } from "@testing-library/user-event";
 import {
   type MockInstance,
   afterEach,
@@ -11,6 +11,7 @@ import {
 } from "vitest";
 import { DigitalTwinChat } from "@/components/DigitalTwinChat";
 import { OpenDigitalTwinButton } from "@/components/OpenDigitalTwinButton";
+import { setDigitalTwinAvailability } from "@/lib/digital-twin-availability";
 import { trimConversationHistory } from "@/lib/digital-twin-types";
 
 function getChatPostCalls(spy: MockInstance<typeof fetch>): unknown[][] {
@@ -22,7 +23,37 @@ function getChatPostCalls(spy: MockInstance<typeof fetch>): unknown[][] {
 describe("DigitalTwinChat", () => {
   let fetchSpy: MockInstance<typeof fetch>;
 
+  function mockChatReplies(...replies: readonly Response[]): void {
+    const queue = [...replies];
+    fetchSpy.mockImplementation(async (input: RequestInfo | URL) => {
+      if (String(input) === "/api/digital-twin/health") {
+        return new Response(JSON.stringify({ available: true }));
+      }
+      const next = queue.shift();
+      if (!next) {
+        throw new Error("No chat reply queued");
+      }
+      return next;
+    });
+  }
+
+  async function openChatAndAsk(user: UserEvent, text: string): Promise<void> {
+    render(
+      <>
+        <OpenDigitalTwinButton />
+        <DigitalTwinChat monogram="SG_" name="Shlomi Goland" />
+      </>,
+    );
+    await user.click(screen.getByRole("button", { name: /Ask Digital Twin/i }));
+    await user.type(
+      screen.getByLabelText("Ask Shlomi Goland's Digital Twin a question"),
+      text,
+    );
+    await user.click(screen.getByRole("button", { name: "Send message" }));
+  }
+
   beforeEach(() => {
+    setDigitalTwinAvailability(true);
     fetchSpy = vi
       .spyOn(globalThis, "fetch")
       .mockImplementation((input: RequestInfo | URL) => {
@@ -334,35 +365,62 @@ describe("DigitalTwinChat", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("hides Digital Twin gracefully if POST /api/digital-twin returns 502", async () => {
-    fetchSpy
-      .mockResolvedValueOnce(
-        new Response(JSON.stringify({ available: true }), { status: 200 }),
-      )
-      .mockResolvedValueOnce(
-        new Response(JSON.stringify({ error: "Unavailable" }), { status: 502 }),
+  it.each([502, 504])(
+    "keeps the chat open with Retry after a temporary %i and recovers",
+    async (status) => {
+      mockChatReplies(
+        new Response(JSON.stringify({ error: "Please try again." }), { status }),
+        new Response(JSON.stringify({ reply: "Recovered.", model: "m" })),
       );
+      const user = userEvent.setup();
+      await openChatAndAsk(user, "Hello?");
 
-    const user = userEvent.setup();
-    render(
-      <>
-        <OpenDigitalTwinButton />
-        <DigitalTwinChat monogram="SG_" name="Shlomi Goland" />
-      </>,
+      expect(await screen.findByRole("alert")).toHaveTextContent(
+        "Please try again.",
+      );
+      await user.click(screen.getByRole("button", { name: "Retry Question" }));
+
+      expect(await screen.findByText("Recovered.")).toBeInTheDocument();
+      expect(
+        screen.getByRole("button", { name: "Ask My Digital Twin" }),
+      ).toBeInTheDocument();
+    },
+  );
+
+  it("hides the widget and every open button when the service is not configured (503)", async () => {
+    mockChatReplies(
+      new Response(JSON.stringify({ error: "Unavailable" }), { status: 503 }),
     );
+    await openChatAndAsk(userEvent.setup(), "Hello?");
 
-    await user.click(screen.getByRole("button", { name: /Ask Digital Twin/i }));
-    const textarea = screen.getByLabelText(
-      "Ask Shlomi Goland's Digital Twin a question",
+    await vi.waitFor(() => {
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    });
+    expect(
+      screen.queryByRole("button", { name: "Ask My Digital Twin" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("keeps open buttons hidden when they mount after the chat became unavailable", async () => {
+    fetchSpy.mockResolvedValueOnce(
+      new Response(JSON.stringify({ available: false })),
     );
-    await user.type(textarea, "Hello?");
-    await user.click(screen.getByRole("button", { name: "Send message" }));
-
+    const { rerender } = render(
+      <DigitalTwinChat monogram="SG_" name="Shlomi Goland" />,
+    );
     await vi.waitFor(() => {
       expect(
         screen.queryByRole("button", { name: /Ask Digital Twin/i }),
       ).not.toBeInTheDocument();
     });
+
+    rerender(
+      <>
+        <DigitalTwinChat monogram="SG_" name="Shlomi Goland" />
+        <OpenDigitalTwinButton />
+      </>,
+    );
+
     expect(
       screen.queryByRole("button", { name: "Ask My Digital Twin" }),
     ).not.toBeInTheDocument();

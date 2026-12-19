@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   N8N_DEFAULT_MODEL_LABEL,
@@ -200,5 +201,25 @@ describe("n8n webhook client", () => {
       .fn<typeof fetch>()
       .mockRejectedValue(new TypeError("Failed to fetch"));
     expect(await checkN8nHealth({ fetchImpl: downFetch })).toBe(false);
+  });
+
+  it("cancels the upstream request when the client disconnects", async () => {
+    const clientAbort = new AbortController();
+    const hangingFetch = vi.fn<typeof fetch>().mockImplementation(
+      (_input, init) =>
+        new Promise((_resolve, reject) => {
+          init?.signal?.addEventListener("abort", () => {
+            reject(new Error("socket closed"));
+          });
+        }),
+    );
+
+    const pending = requestN8nDigitalTwinReply([{ role: "user", content: "Hi" }], {
+      fetchImpl: hangingFetch,
+      signal: clientAbort.signal,
+    });
+    clientAbort.abort();
+
+    await expect(pending).rejects.toMatchObject({ code: "client-aborted" });
   });
 });

@@ -18,10 +18,11 @@ import {
   useState,
 } from "react";
 import { DigitalTwinMessageText } from "@/components/DigitalTwinMessageText";
+import { OPEN_DIGITAL_TWIN_EVENT } from "@/components/OpenDigitalTwinButton";
 import {
-  OPEN_DIGITAL_TWIN_EVENT,
-  dispatchDigitalTwinAvailability,
-} from "@/components/OpenDigitalTwinButton";
+  setDigitalTwinAvailability,
+  useDigitalTwinAvailability,
+} from "@/lib/digital-twin-availability";
 import {
   MAX_CONVERSATION_MESSAGES,
   MAX_MESSAGE_LENGTH,
@@ -64,7 +65,7 @@ export function DigitalTwinChat({
   monogram,
   name,
 }: DigitalTwinChatProps): ReactElement | null {
-  const [isAvailable, setIsAvailable] = useState<boolean>(true);
+  const isAvailable = useDigitalTwinAvailability();
   const [isOpen, setIsOpen] = useState<boolean>(false);
   const [messages, setMessages] = useState<readonly ChatMessage[]>([]);
   const [inputValue, setInputValue] = useState<string>("");
@@ -106,19 +107,19 @@ export function DigitalTwinChat({
           return;
         }
         if (!response.ok) {
-          setIsAvailable(false);
           setIsOpen(false);
-          dispatchDigitalTwinAvailability(false);
+          setDigitalTwinAvailability(false);
           return;
         }
         const payload: unknown = await response.json().catch(() => null);
         if (controller.signal.aborted) {
           return;
         }
-        if (isDigitalTwinHealthPayload(payload) && !payload.available) {
-          setIsAvailable(false);
-          setIsOpen(false);
-          dispatchDigitalTwinAvailability(false);
+        if (isDigitalTwinHealthPayload(payload)) {
+          if (!payload.available) {
+            setIsOpen(false);
+          }
+          setDigitalTwinAvailability(payload.available);
         }
       } catch {
         // Ignore abort/network probe errors so the main site continues uninterrupted
@@ -244,14 +245,11 @@ export function DigitalTwinChat({
         }
 
         if (!response.ok) {
-          if (
-            response.status === 502 ||
-            response.status === 503 ||
-            response.status === 504
-          ) {
-            setIsAvailable(false);
+          // 503 means the service is not configured. 502 and 504 are temporary,
+          // so they fall through to the error message with Retry.
+          if (response.status === 503) {
             setIsOpen(false);
-            dispatchDigitalTwinAvailability(false);
+            setDigitalTwinAvailability(false);
             return;
           }
           setErrorMessage(
@@ -566,7 +564,7 @@ export function DigitalTwinChat({
             {showCharCounter ? (
               <span
                 className={
-                  remainingChars < 50 ? "text-amber-500" : "text-[var(--ink-secondary)]"
+                  remainingChars < 50 ? "text-[var(--ink-warning)]" : "text-[var(--ink-secondary)]"
                 }
               >
                 {remainingChars} left

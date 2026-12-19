@@ -1,4 +1,13 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+// @vitest-environment node
+import {
+  type MockInstance,
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 import { POST } from "@/app/api/digital-twin/route";
 import {
   digitalTwinConcurrencyLimiter,
@@ -6,6 +15,7 @@ import {
   digitalTwinRateLimiter,
 } from "@/lib/digital-twin-rate-limit";
 import {
+  MAX_ASSISTANT_MESSAGE_LENGTH,
   MAX_CONVERSATION_MESSAGES,
   MAX_MESSAGE_LENGTH,
   MAX_REQUEST_BODY_BYTES,
@@ -60,12 +70,18 @@ function createJsonRequest(
   });
 }
 
+const HI_BODY = JSON.stringify({
+  messages: [{ role: "user", content: "Hi" }],
+});
+
 describe("POST /api/digital-twin", () => {
+  let consoleError: MockInstance<typeof console.error>;
   const originalProvider = process.env.LLM_PROVIDER;
   const originalN8nUrl = process.env.N8N_WEBHOOK_URL;
   const originalChatKey = process.env.CHAT_MODEL_API_KEY;
 
   beforeEach(() => {
+    consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
     digitalTwinRateLimiter.reset();
     digitalTwinGlobalLimiter.reset();
     digitalTwinConcurrencyLimiter.reset();
@@ -79,6 +95,7 @@ describe("POST /api/digital-twin", () => {
   });
 
   afterEach(() => {
+    consoleError.mockRestore();
     if (originalProvider === undefined) {
       delete process.env.LLM_PROVIDER;
     } else {
@@ -503,5 +520,89 @@ describe("POST /api/digital-twin", () => {
       expect(res.status).toBe(200);
     }
     expect(digitalTwinConcurrencyLimiter.getActiveCount()).toBe(0);
+  });
+
+  it("does not let invalid requests consume the shared global quota", async () => {
+    mockedRequestN8n.mockResolvedValue({ reply: "Answer", model: "ollama-n8n" });
+
+    for (let i = 0; i < 45; i += 1) {
+      const invalid = await POST(
+        createJsonRequest("{invalid", {
+          "x-forwarded-for": `198.51.100.${i + 1}`,
+        }),
+      );
+      expect(invalid.status).toBe(400);
+    }
+
+    expect((await POST(createJsonRequest(HI_BODY))).status).toBe(200);
+  });
+
+  it("clamps oversized replies so they stay valid as conversation history", async () => {
+    mockedRequestN8n.mockResolvedValue({
+      reply: "a".repeat(MAX_ASSISTANT_MESSAGE_LENGTH + 500),
+      model: "ollama-n8n",
+    });
+
+    const body: unknown = await (await POST(createJsonRequest(HI_BODY))).json();
+
+    expect(body).toMatchObject({
+      reply: expect.stringMatching(
+        new RegExp(`^a{${MAX_ASSISTANT_MESSAGE_LENGTH - 1}}…$`),
+      ),
+    });
+  });
+
+  it("logs provider failures with diagnostics but without messages or upstream text", async () => {
+    mockedRequestN8n.mockRejectedValueOnce(
+      new N8nError("upstream-error", "Safe message", {
+        upstreamStatus: 500,
+        cause: new TypeError("UPSTREAM_SECRET_TEXT"),
+      }),
+    );
+
+    await POST(
+      createJsonRequest(
+        JSON.stringify({
+          messages: [{ role: "user", content: "PRIVATE_QUESTION" }],
+        }),
+      ),
+    );
+
+    expect(consoleError).toHaveBeenCalledTimes(1);
+    const line = String(consoleError.mock.calls[0]?.[0]);
+    expect(JSON.parse(line)).toMatchObject({
+      event: "digital-twin-failure",
+      provider: "n8n",
+      code: "upstream-error",
+      upstreamStatus: 500,
+      causeName: "TypeError",
+      durationMs: expect.any(Number),
+    });
+    expect(line).not.toContain("PRIVATE_QUESTION");
+    expect(line).not.toContain("UPSTREAM_SECRET_TEXT");
+  });
+
+  it("passes the request signal to the provider and treats a disconnect as a non-failure", async () => {
+    mockedRequestN8n.mockRejectedValueOnce(
+      new N8nError("client-aborted", "Cancelled"),
+    );
+
+    const response = await POST(createJsonRequest(HI_BODY));
+
+    expect(mockedRequestN8n.mock.calls[0]?.[1]?.signal).toBeInstanceOf(
+      AbortSignal,
+    );
+    expect(response.status).toBe(499);
+    expect(consoleError).not.toHaveBeenCalled();
+    expect(digitalTwinConcurrencyLimiter.getActiveCount()).toBe(0);
+  });
+
+  it("maps blocked Gemini content to 422", async () => {
+    process.env.LLM_PROVIDER = "gemini";
+    mockedRequestGemini.mockRejectedValueOnce(
+      new GeminiError("blocked", "Cannot answer that."),
+    );
+
+    expect((await POST(createJsonRequest(HI_BODY))).status).toBe(422);
   });
 });

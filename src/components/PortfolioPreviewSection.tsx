@@ -15,8 +15,6 @@ export function PortfolioPreviewSection(): ReactElement {
     <PageSection id="portfolio">
       <div className="flex flex-col justify-between gap-6 md:flex-row md:items-end">
         <SectionHeading
-          index="04"
-          eyebrow="Portfolio & Projects"
           title="Selected projects & work."
           subtitle="A look at projects across AI voice/LLM agents, signature editors, automated testing, billing refactors, and cloud integrations."
         />
@@ -26,7 +24,7 @@ export function PortfolioPreviewSection(): ReactElement {
             href="/portfolio"
             className="inline-flex min-h-12 items-center gap-2 border border-[var(--accent-ink)]/60 bg-[var(--accent-soft)] px-5 text-sm font-semibold text-[var(--accent-ink-strong)] transition-colors hover:bg-[var(--accent-solid)] hover:text-[var(--accent-on-solid)]"
           >
-            <span>Open Full Portfolio ({PORTFOLIO_PROJECTS.length})</span>
+            <span>See all {PORTFOLIO_PROJECTS.length} projects</span>
             <ArrowRight className="h-4 w-4" aria-hidden="true" />
           </Link>
         </div>

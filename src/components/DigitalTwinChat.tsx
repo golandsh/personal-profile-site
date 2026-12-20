@@ -4,7 +4,6 @@ import {
   AlertCircle,
   ArrowUp,
   RotateCcw,
-  Sparkles,
   X,
 } from "lucide-react";
 import {
@@ -326,22 +325,17 @@ export function DigitalTwinChat({
         aria-expanded={isOpen}
         aria-controls={panelId}
         onClick={() => setIsOpen(true)}
-        className={`twin-launcher corner-accent min-h-13 items-center gap-3 border border-[var(--accent-ink)]/55 bg-[var(--surface-elevated)] px-4 py-2.5 text-left text-[var(--ink-primary)] shadow-[0_18px_50px_-14px_rgba(0,0,0,0.45)] backdrop-blur-md transition-colors hover:border-[var(--accent-ink)] ${
+        className={`min-h-12 items-center gap-2.5 border border-[var(--accent-ink)]/55 bg-[var(--surface-elevated)] px-4 py-2.5 text-left text-[var(--ink-primary)] shadow-[0_18px_50px_-14px_rgba(0,0,0,0.45)] backdrop-blur-md transition-colors hover:border-[var(--accent-ink)] ${
           isOpen ? "hidden" : "inline-flex"
         }`}
       >
-        <span className="inline-flex h-8 w-8 items-center justify-center border border-[var(--accent-ink)]/45 bg-[var(--accent-soft)] font-mono text-xs font-semibold text-[var(--accent-ink-strong)]">
+        <span className="hidden h-8 w-8 items-center justify-center border sm:inline-flex border-[var(--accent-ink)]/45 bg-[var(--accent-soft)] font-mono text-xs font-semibold text-[var(--accent-ink-strong)]">
           {monogram}
         </span>
-        <span className="flex flex-col">
-          <span className="flex items-center gap-2 font-display text-sm font-semibold tracking-[-0.01em] text-[var(--ink-primary)]">
-            <span>Ask Digital Twin</span>
-            <span className="status-dot" aria-hidden="true" />
-          </span>
-          <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-[var(--accent-ink)]">
-            AI Career Concierge
-          </span>
+        <span className="font-display text-sm font-semibold tracking-[-0.01em]">
+          Ask Digital Twin
         </span>
+        <span className="status-dot" aria-hidden="true" />
       </button>
 
       <section
@@ -366,8 +360,8 @@ export function DigitalTwinChat({
                 </h2>
                 <span className="status-dot" aria-hidden="true" />
               </div>
-              <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-[var(--ink-muted)]">
-                AI Concierge · Verified Career Dossier
+              <p className="text-xs text-[var(--ink-muted)]">
+                AI assistant. Answers come from my profile.
               </p>
             </div>
           </div>
@@ -402,13 +396,6 @@ export function DigitalTwinChat({
           className="flex-1 space-y-4 overflow-y-auto px-4 py-4"
         >
           <div className="border border-[var(--surface-hairline)] bg-[var(--surface-panel)] p-4">
-            <div className="mb-1.5 flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.18em] text-[var(--accent-ink)]">
-              <Sparkles
-                className="h-3.5 w-3.5 text-[var(--accent-volt)]"
-                aria-hidden="true"
-              />
-              <span>Briefing Online</span>
-            </div>
             <p className="text-sm leading-relaxed text-[var(--ink-secondary)]">
               Hi—I&apos;m {name}&apos;s AI Digital Twin. Ask me anything about my
               engineering career, Recurly payments, AWS serverless migrations,
@@ -418,8 +405,8 @@ export function DigitalTwinChat({
 
           {messages.length === 0 ? (
             <div className="space-y-2">
-              <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-[var(--ink-muted)]">
-                Suggested Questions
+              <p className="text-xs font-medium text-[var(--ink-muted)]">
+                Suggested questions
               </p>
               <div className="flex flex-col gap-2">
                 {SUGGESTED_PROMPTS.map((prompt) => (
@@ -430,7 +417,7 @@ export function DigitalTwinChat({
                     onClick={() => {
                       void sendMessage(prompt);
                     }}
-                    className="min-h-11 border border-[var(--surface-hairline)] bg-[var(--surface-chip)] px-3.5 py-2 text-left text-xs leading-snug text-[var(--ink-secondary)] transition-colors hover:border-[var(--accent-ink)] hover:bg-[var(--accent-soft)] hover:text-[var(--ink-primary)] disabled:opacity-50"
+                    className="min-h-11 border border-[var(--surface-hairline)] bg-[var(--surface-chip)] px-3.5 py-2 text-left text-sm leading-snug text-[var(--ink-secondary)] transition-colors hover:border-[var(--accent-ink)] hover:bg-[var(--accent-soft)] hover:text-[var(--ink-primary)] disabled:opacity-50"
                   >
                     {prompt}
                   </button>
@@ -453,8 +440,8 @@ export function DigitalTwinChat({
                       : "border-[var(--surface-hairline)] bg-[var(--surface-panel)] text-[var(--ink-secondary)]"
                   }`}
                 >
-                  <div className="mb-1 font-mono text-[10px] uppercase tracking-[0.16em] text-[var(--ink-muted)]">
-                    {isUser ? "You" : `${monogram} Digital Twin`}
+                  <div className="mb-1 text-xs font-medium text-[var(--ink-muted)]">
+                    {isUser ? "You" : "Digital Twin"}
                   </div>
                   <DigitalTwinMessageText content={message.content} />
                 </div>
@@ -465,7 +452,7 @@ export function DigitalTwinChat({
           {isLoading ? (
             <div className="flex justify-start">
               <div className="inline-flex items-center gap-3 border border-[var(--surface-hairline)] bg-[var(--surface-panel)] px-3.5 py-3">
-                <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-[var(--accent-ink)]">
+                <span className="text-xs font-medium text-[var(--accent-ink)]">
                   Thinking
                 </span>
                 <span
@@ -483,7 +470,7 @@ export function DigitalTwinChat({
           {errorMessage ? (
             <div
               role="alert"
-              className="flex flex-col gap-2 border border-rose-500/45 bg-rose-500/10 p-3 text-xs text-[var(--ink-primary)]"
+              className="flex flex-col gap-2 border border-rose-500/45 bg-rose-500/10 p-3 text-sm text-[var(--ink-primary)]"
             >
               <div className="flex items-start gap-2">
                 <AlertCircle
@@ -498,7 +485,7 @@ export function DigitalTwinChat({
                   onClick={() => {
                     void sendMessage(lastFailedPrompt);
                   }}
-                  className="self-start border border-rose-500/50 bg-rose-500/15 px-3 py-1 font-mono text-[11px] uppercase tracking-[0.12em] text-[var(--ink-primary)] transition-colors hover:bg-rose-500/25"
+                  className="min-h-11 self-start border border-rose-500/50 bg-rose-500/15 px-4 text-sm font-semibold text-[var(--ink-primary)] transition-colors hover:bg-rose-500/25"
                 >
                   Retry Question
                 </button>
@@ -528,7 +515,7 @@ export function DigitalTwinChat({
               onChange={(event) => setInputValue(event.target.value)}
               onKeyDown={handleTextareaKeyDown}
               placeholder="Ask about roles, payments, AWS, leadership..."
-              className="twin-textarea resize-none border border-[var(--surface-hairline)] bg-[var(--surface-chip)] px-3 py-2.5 text-sm text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:border-[var(--accent-ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-ink)] disabled:opacity-60"
+              className="twin-textarea resize-none border border-[var(--surface-hairline)] bg-[var(--surface-chip)] px-3 py-2.5 text-base text-[var(--ink-primary)] sm:text-sm placeholder:text-[var(--ink-muted)] focus:border-[var(--accent-ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-ink)] disabled:opacity-60"
             />
             <button
               type="submit"
@@ -539,8 +526,8 @@ export function DigitalTwinChat({
               <ArrowUp className="h-4 w-4" aria-hidden="true" />
             </button>
           </div>
-          <div className="mt-2 flex items-center justify-between font-mono text-[10px] text-[var(--ink-muted)]">
-            <span>Enter to send · Shift+Enter for newline</span>
+          <div className="mt-2 flex items-center justify-between text-xs text-[var(--ink-muted)]">
+            <span>Enter to send, Shift+Enter for a new line</span>
             {showCharCounter ? (
               <span
                 className={

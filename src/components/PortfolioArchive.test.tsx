@@ -13,7 +13,6 @@ function createLiveProject(
 ): Extract<PortfolioProject, { status: "live" }> {
   return {
     id: "live-demo",
-    code: "PRJ-LIVE",
     title: "Live Telemetry Engine",
     domain: "Architecture",
     organization: "Shlomi Goland",
@@ -37,7 +36,6 @@ function createUpcomingProject(
 ): Extract<PortfolioProject, { status: "upcoming" }> {
   return {
     id: "upcoming-demo",
-    code: "PRJ-NEXT",
     title: "Upcoming Payments Architecture",
     domain: "Payments",
     organization: "WiseStamp",
@@ -47,7 +45,6 @@ function createUpcomingProject(
     architectureHighlights: ["Idempotent billing event processing."],
     stack: ["Node.js", "TypeScript"],
     status: "upcoming",
-    targetRelease: "Case Study Queued",
     ...overrides,
   };
 }
@@ -77,6 +74,9 @@ describe("PortfolioArchive", () => {
     await user.click(aiButton);
     expect(allButton).toHaveAttribute("aria-pressed", "false");
     expect(aiButton).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "Showing 2 of 11 projects",
+    );
     expect(
       screen.getByRole("heading", {
         level: 3,
@@ -133,14 +133,14 @@ describe("PortfolioArchive", () => {
     render(<PortfolioArchive projects={[liveWithRepo, liveWithoutRepo]} />);
 
     const launchLink = screen.getByRole("link", {
-      name: /Launch Live Live Telemetry Engine/i,
+      name: "Open live site for Live Telemetry Engine",
     });
     expect(launchLink).toHaveAttribute("href", "https://example.com/telemetry");
     expect(launchLink).toHaveAttribute("target", "_blank");
     expect(launchLink).toHaveAttribute("rel", "noopener noreferrer");
 
     const sourceLink = screen.getByRole("link", {
-      name: /Source for Live Telemetry Engine/i,
+      name: "View source for Live Telemetry Engine",
     });
     expect(sourceLink).toHaveAttribute(
       "href",
@@ -150,14 +150,14 @@ describe("PortfolioArchive", () => {
 
     expect(
       screen.queryByRole("link", {
-        name: /Source for Closed-Source Platform/i,
+        name: "View source for Closed-Source Platform",
       }),
     ).not.toBeInTheDocument();
 
     // Open brief dialog on live project and verify verified external links inside dialog
     await user.click(
       screen.getByRole("button", {
-        name: /Brief for Live Telemetry Engine/i,
+        name: "Read the brief for Live Telemetry Engine",
       }),
     );
 
@@ -166,7 +166,7 @@ describe("PortfolioArchive", () => {
     });
     expect(dialog).toHaveAttribute("open");
     const modalLiveLink = within(dialog).getByRole("link", {
-      name: "Open Live Deployment",
+      name: "Open live site for Live Telemetry Engine",
     });
     expect(modalLiveLink).toHaveAttribute(
       "href",
@@ -174,8 +174,38 @@ describe("PortfolioArchive", () => {
     );
     expect(modalLiveLink).toHaveAttribute("rel", "noopener noreferrer");
     expect(
-      within(dialog).getByRole("link", { name: "Inspect Repository" }),
+      within(dialog).getByRole("link", {
+        name: "View source for Live Telemetry Engine",
+      }),
     ).toHaveAttribute("href", "https://github.com/example/telemetry");
+  });
+
+  it("marks only live projects as live", () => {
+    const { rerender } = render(
+      <PortfolioArchive projects={[createLiveProject()]} />,
+    );
+    expect(screen.getByText("Live")).toBeInTheDocument();
+
+    rerender(<PortfolioArchive projects={[createUpcomingProject()]} />);
+    expect(screen.queryByText("Live")).not.toBeInTheDocument();
+  });
+
+  it("offers every real project's brief without unfinished-sounding wording", () => {
+    const { container } = render(
+      <PortfolioArchive projects={PORTFOLIO_PROJECTS} />,
+    );
+
+    for (const project of PORTFOLIO_PROJECTS) {
+      expect(
+        screen.getByRole("button", {
+          name: `Read the brief for ${project.title}`,
+        }),
+      ).toBeInTheDocument();
+    }
+    expect(container).not.toHaveTextContent(
+      /queued|slot|dossier|ready for live link/i,
+    );
+    expect(container.querySelector("dialog a")).toBeNull();
   });
 
   it("supports native showModal/close with double-open guard and backdrop-only dismissal", async () => {
@@ -183,7 +213,7 @@ describe("PortfolioArchive", () => {
     render(<PortfolioArchive projects={[createUpcomingProject()]} />);
 
     const openButton = screen.getByRole("button", {
-      name: /Architecture Brief for Upcoming Payments Architecture/i,
+      name: "Read the brief for Upcoming Payments Architecture",
     });
 
     const dialogElement = document.querySelector("dialog");
@@ -224,7 +254,7 @@ describe("PortfolioArchive", () => {
 
     // Clicking inside dialog content must NOT close it
     fireEvent.click(
-      within(dialogElement).getByText("Key Details"),
+      within(dialogElement).getByText("Key details"),
     );
     expect(closeSpy).not.toHaveBeenCalled();
 

@@ -11,7 +11,7 @@ export function TechList({ label, items }: TechListProps): ReactElement {
       {items.map((item) => (
         <li
           key={item}
-          className="border border-[var(--surface-hairline)] bg-[var(--surface-panel)] px-2.5 py-1 font-mono text-[11px] text-[var(--ink-secondary)]"
+          className="border border-[var(--surface-hairline)] bg-[var(--surface-panel)] px-2.5 py-1 text-xs text-[var(--ink-secondary)]"
         >
           {item}
         </li>

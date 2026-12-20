@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import {
@@ -18,7 +18,6 @@ function createMockCareerRole(
     period: "Jan 2024 — Present",
     duration: "2 yrs",
     location: "Tel Aviv, Israel",
-    featured: false,
     focusAreas: ["cloud-payments"],
     summary: "Owned distributed billing infrastructure.",
     highlights: ["Shipped zero-downtime payment migration."],
@@ -89,27 +88,102 @@ describe("CareerTimeline", () => {
     ).toBeInTheDocument();
   });
 
-  it("handles featured badge, empty technologies footer omission, and empty roles list", () => {
-    const featuredRole = createMockCareerRole({
-      id: "featured-role",
-      company: "Featured Corp",
-      featured: true,
-      technologies: ["TypeScript"],
-    });
-    const plainRole = createMockCareerRole({
-      id: "plain-role",
-      company: "Minimal Corp",
-      featured: false,
-      technologies: [],
-    });
+  it("collapses roles after the first three into summaries", () => {
+    const { container } = render(<CareerTimeline roles={PROFILE.career} />);
 
-    const { rerender } = render(
-      <CareerTimeline roles={[featuredRole, plainRole]} />,
+    const collapsed = Array.from(container.querySelectorAll("details"));
+    expect(collapsed).toHaveLength(4);
+    expect(collapsed.every((element) => !element.open)).toBe(true);
+
+    for (const role of PROFILE.career) {
+      const heading = screen.getByRole("heading", {
+        level: 3,
+        name: role.company,
+      });
+      const summary = heading.closest("summary");
+      if (PROFILE.career.indexOf(role) < 3) {
+        expect(summary).toBeNull();
+        continue;
+      }
+      if (!summary) {
+        throw new Error(`Expected ${role.company} to be in a summary`);
+      }
+      expect(within(summary).getByText(role.role)).toBeInTheDocument();
+      expect(within(summary).getByText(role.period)).toBeInTheDocument();
+      expect(within(summary).getByText(role.summary)).toBeInTheDocument();
+      expect(
+        within(summary).queryByText(role.highlights[0] ?? ""),
+      ).not.toBeInTheDocument();
+    }
+  });
+
+  it("includes every role's highlights and technologies", () => {
+    render(<CareerTimeline roles={PROFILE.career} />);
+
+    for (const role of PROFILE.career) {
+      const article = screen
+        .getByRole("heading", { level: 3, name: role.company })
+        .closest("article");
+      if (!article) {
+        throw new Error(`Expected an article for ${role.company}`);
+      }
+      for (const highlight of role.highlights) {
+        expect(within(article).getByText(highlight)).toBeInTheDocument();
+      }
+      for (const technology of role.technologies) {
+        expect(within(article).getByText(technology)).toBeInTheDocument();
+      }
+    }
+  });
+
+  it("keeps an expanded older role open when a filter still matches it", async () => {
+    const user = userEvent.setup();
+    render(<CareerTimeline roles={PROFILE.career} />);
+
+    const taldor = screen.getByRole("heading", { level: 3, name: "Taldor" });
+    await user.click(taldor);
+    expect(taldor.closest("details")).toHaveAttribute("open");
+
+    await user.click(
+      screen.getByRole("button", { name: /Leadership & Scale/i }),
+    );
+    expect(
+      screen
+        .getByRole("heading", { level: 3, name: "Taldor" })
+        .closest("details"),
+    ).toHaveAttribute("open");
+  });
+
+  it("announces how many roles a filter shows", async () => {
+    const user = userEvent.setup();
+    render(<CareerTimeline roles={PROFILE.career} />);
+
+    await user.click(
+      screen.getByRole("button", { name: /Leadership & Scale/i }),
+    );
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "Showing 3 of 7 roles",
+    );
+  });
+
+  it("handles short lists, missing technologies, and no roles", () => {
+    const { container, rerender } = render(
+      <CareerTimeline
+        roles={[
+          createMockCareerRole({ id: "a", company: "Full Corp" }),
+          createMockCareerRole({
+            id: "b",
+            company: "Minimal Corp",
+            technologies: [],
+          }),
+        ]}
+      />,
     );
 
-    expect(screen.getAllByText("Flagship Tenure")).toHaveLength(1);
+    expect(container.querySelector("details")).toBeNull();
+    expect(screen.queryByText("Flagship Tenure")).not.toBeInTheDocument();
     expect(
-      screen.getByRole("list", { name: "Technologies used at Featured Corp" }),
+      screen.getByRole("list", { name: "Technologies used at Full Corp" }),
     ).toBeInTheDocument();
     expect(
       screen.queryByRole("list", { name: "Technologies used at Minimal Corp" }),

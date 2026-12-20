@@ -7,8 +7,6 @@ export function CapabilitiesMatrix(): ReactElement {
   return (
     <PageSection id="capabilities">
       <SectionHeading
-        index="03"
-        eyebrow="Technical Matrix"
         title="Full-spectrum engineering stack."
         subtitle="Spanning TypeScript & Java/C# backends, payment & CRM integrations, AWS/GCP cloud services, and practical AI tooling."
       />
@@ -17,13 +15,10 @@ export function CapabilitiesMatrix(): ReactElement {
         {PROFILE.capabilities.map((group) => (
           <article
             key={group.id}
-            className="dossier-card corner-accent reveal-on-scroll flex flex-col p-6"
+            className="dossier-card reveal-on-scroll flex flex-col p-6"
           >
             <header className="border-b border-[var(--surface-hairline)] pb-4">
-              <span className="font-mono text-[11px] tracking-[0.2em] text-[var(--accent-ink)]">
-                {group.code}
-              </span>
-              <h3 className="mt-1.5 font-display text-lg font-semibold tracking-[-0.02em] text-[var(--ink-primary)]">
+              <h3 className="font-display text-lg font-semibold tracking-[-0.02em] text-[var(--ink-primary)]">
                 {group.title}
               </h3>
             </header>

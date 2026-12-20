@@ -35,15 +35,15 @@ export function PrivateLifeSection(): ReactElement {
         ({ icon: Icon, label, title, description, status }) => (
           <article
             key={label}
-            className="dossier-card corner-accent flex flex-col justify-between p-6 sm:p-7"
+            className="dossier-card flex flex-col justify-between p-6 sm:p-7"
           >
             <div>
               <div className="flex items-center justify-between gap-2 border-b border-[var(--surface-hairline)] pb-4">
-                <span className="inline-flex items-center gap-2 font-mono text-xs uppercase tracking-[0.16em] text-[var(--accent-ink)]">
+                <span className="inline-flex items-center gap-2 text-sm font-medium text-[var(--accent-ink)]">
                   <Icon className="h-4 w-4" aria-hidden="true" />
                   <span>{label}</span>
                 </span>
-                <span className="border border-[var(--surface-hairline)] bg-[var(--surface-panel)] px-2.5 py-0.5 font-mono text-[10px] uppercase tracking-[0.16em] text-[var(--ink-muted)]">
+                <span className="border border-[var(--surface-hairline)] bg-[var(--surface-panel)] px-2.5 py-0.5 text-xs text-[var(--ink-muted)]">
                   Under Construction
                 </span>
               </div>
@@ -56,7 +56,7 @@ export function PrivateLifeSection(): ReactElement {
               </p>
             </div>
 
-            <footer className="mt-6 border-t border-[var(--surface-hairline)] pt-4 font-mono text-xs text-[var(--ink-muted)]">
+            <footer className="mt-6 border-t border-[var(--surface-hairline)] pt-4 text-xs text-[var(--ink-muted)]">
               {status}
             </footer>
           </article>

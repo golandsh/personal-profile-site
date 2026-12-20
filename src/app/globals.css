@@ -135,7 +135,7 @@ body {
   color: var(--ink-primary);
 }
 
-:where(a:any-link, button, [tabindex="-1"]):focus-visible {
+:where(a:any-link, button, summary, [tabindex="-1"]):focus-visible {
   outline: 3px solid var(--accent-ink);
   outline-offset: 3px;
 }

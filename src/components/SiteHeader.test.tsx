@@ -1,6 +1,7 @@
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader, type SiteHeaderProps } from "@/components/SiteHeader";
 
 const mockUsePathname = vi.fn<() => string>();
@@ -63,14 +64,16 @@ describe("SiteHeader", () => {
     expect(menuButton).toHaveFocus();
   });
 
-  it("closes mobile menu via Close button, mobile nav link click, and shows Active badge on /portfolio", async () => {
+  it("closes mobile menu via Close button, mobile nav link click", async () => {
     mockUsePathname.mockReturnValue("/portfolio");
     const user = userEvent.setup();
     render(<SiteHeader {...createHeaderProps()} />);
 
     await user.click(screen.getByRole("button", { name: /Menu/i }));
     const mobileNav = screen.getByRole("navigation", { name: "Mobile" });
-    expect(within(mobileNav).getByText("Active")).toBeInTheDocument();
+    expect(
+      within(mobileNav).getByRole("link", { name: "Portfolio" }),
+    ).toHaveAttribute("aria-current", "page");
 
     // Close via toggle button
     await user.click(screen.getByRole("button", { name: /Close/i }));
@@ -85,6 +88,73 @@ describe("SiteHeader", () => {
     expect(
       screen.queryByRole("navigation", { name: "Mobile" }),
     ).not.toBeInTheDocument();
+  });
+
+  it("closes the mobile menu on an outside press but not on an inside one", async () => {
+    const user = userEvent.setup();
+    render(<SiteHeader {...createHeaderProps()} />);
+
+    await user.click(screen.getByRole("button", { name: /Menu/i }));
+    fireEvent.pointerDown(screen.getByRole("navigation", { name: "Mobile" }));
+    expect(
+      screen.getByRole("navigation", { name: "Mobile" }),
+    ).toBeInTheDocument();
+
+    fireEvent.pointerDown(document.body);
+    expect(
+      screen.queryByRole("navigation", { name: "Mobile" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("closes the mobile menu when the logo is used", async () => {
+    mockUsePathname.mockReturnValue("/portfolio");
+    const user = userEvent.setup();
+    render(<SiteHeader {...createHeaderProps()} />);
+
+    await user.click(screen.getByRole("button", { name: /Menu/i }));
+    await user.click(screen.getByRole("link", { name: /Shlomi Goland/i }));
+    expect(
+      screen.queryByRole("navigation", { name: "Mobile" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("keeps the placeholder Private Life page in the footer, not the menus", async () => {
+    const user = userEvent.setup();
+    render(
+      <>
+        <SiteHeader {...createHeaderProps()} />
+        <SiteFooter />
+      </>,
+    );
+
+    await user.click(screen.getByRole("button", { name: /Menu/i }));
+    expect(screen.getAllByRole("link", { name: /Private Life/i })).toHaveLength(
+      1,
+    );
+    expect(
+      within(screen.getByRole("navigation", { name: "Footer" })).getByRole(
+        "link",
+        { name: /Private Life/i },
+      ),
+    ).toHaveAttribute("href", "/private-life");
+  });
+
+  it("highlights the section in view on the home page only", () => {
+    const section = document.createElement("section");
+    section.id = "career";
+    vi.spyOn(section, "getBoundingClientRect").mockReturnValue(
+      new DOMRect(0, 0, 1000, 5000),
+    );
+    document.body.append(section);
+
+    const { rerender } = render(<SiteHeader {...createHeaderProps()} />);
+    const careerLink = screen.getByRole("link", { name: "Career" });
+    expect(careerLink).toHaveAttribute("aria-current", "location");
+
+    mockUsePathname.mockReturnValue("/portfolio");
+    rerender(<SiteHeader {...createHeaderProps()} />);
+    expect(careerLink).not.toHaveAttribute("aria-current");
+    section.remove();
   });
 
   it("removes window keydown listener when unmounted while open", async () => {

@@ -47,7 +47,7 @@ export function CopyEmailButton({ email }: CopyEmailButtonProps): ReactElement {
         onClick={() => {
           void handleCopyEmail();
         }}
-        className="inline-flex min-h-12 w-full items-center justify-center gap-2 border border-[var(--surface-hairline)] bg-[var(--surface-chip)] px-3.5 font-mono text-xs uppercase tracking-[0.12em] text-[var(--ink-primary)] transition-colors hover:border-[var(--accent-ink)] hover:text-[var(--accent-ink)]"
+        className="inline-flex min-h-12 w-full items-center justify-center gap-2 whitespace-nowrap border border-[var(--surface-hairline)] bg-[var(--surface-chip)] px-2 text-sm font-medium text-[var(--ink-primary)] transition-colors hover:border-[var(--accent-ink)] hover:text-[var(--accent-ink)]"
       >
         {copyState === "copied" ? (
           <>
@@ -57,7 +57,7 @@ export function CopyEmailButton({ email }: CopyEmailButtonProps): ReactElement {
         ) : (
           <>
             <Copy className="h-4 w-4 text-[var(--accent-ink)]" aria-hidden="true" />
-            <span>Copy Email</span>
+            <span>Copy email</span>
           </>
         )}
       </button>
@@ -65,7 +65,7 @@ export function CopyEmailButton({ email }: CopyEmailButtonProps): ReactElement {
       <p
         role="status"
         aria-live="polite"
-        className="min-h-4 font-mono text-xs text-[var(--accent-ink)]"
+        className="min-h-4 text-xs text-[var(--accent-ink)]"
       >
         {copyState === "copied"
           ? `Email ${email} copied to clipboard.`

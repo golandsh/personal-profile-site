@@ -8,8 +8,6 @@ export function AboutSection(): ReactElement {
   return (
     <PageSection id="about">
       <SectionHeading
-        index="01"
-        eyebrow="About Me"
         title="Practical engineering, steady delivery."
         subtitle="Turning everyday product and backend challenges—payments, agritech data pipelines, editors, and integrations—into clean, reliable software."
       />
@@ -26,9 +24,9 @@ export function AboutSection(): ReactElement {
           ))}
 
           <div className="mt-2 border border-[var(--surface-hairline)] bg-[var(--surface-panel)] p-5">
-            <div className="flex items-center gap-2 font-mono text-xs uppercase tracking-[0.18em] text-[var(--accent-ink)]">
-              <GraduationCap className="h-4 w-4" aria-hidden="true" />
-              <span>Education &amp; Training</span>
+            <div className="flex items-center gap-2 text-sm font-semibold text-[var(--ink-primary)]">
+              <GraduationCap className="h-4 w-4 text-[var(--accent-ink)]" aria-hidden="true" />
+              <span>Education and training</span>
             </div>
             <ul className="mt-4 space-y-3.5">
               {PROFILE.education.map((entry) => (
@@ -42,7 +40,7 @@ export function AboutSection(): ReactElement {
                   <div className="text-xs text-[var(--ink-secondary)]">
                     {entry.degree} · {entry.field}
                   </div>
-                  <div className="mt-0.5 font-mono text-[11px] text-[var(--ink-muted)]">
+                  <div className="mt-0.5 text-xs text-[var(--ink-muted)]">
                     {entry.period}
                   </div>
                 </li>
@@ -50,7 +48,7 @@ export function AboutSection(): ReactElement {
             </ul>
 
             <div className="mt-5 flex flex-wrap items-center gap-3 border-t border-[var(--surface-hairline)] pt-4">
-              <span className="inline-flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-[0.16em] text-[var(--ink-muted)]">
+              <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--ink-muted)]">
                 <Languages className="h-3.5 w-3.5 text-[var(--accent-ink)]" aria-hidden="true" />
                 Languages
               </span>
@@ -58,7 +56,7 @@ export function AboutSection(): ReactElement {
                 {PROFILE.languages.map((language) => (
                   <span
                     key={language}
-                    className="border border-[var(--surface-hairline)] bg-[var(--surface-chip)] px-2.5 py-0.5 font-mono text-xs text-[var(--ink-secondary)]"
+                    className="border border-[var(--surface-hairline)] bg-[var(--surface-chip)] px-2.5 py-0.5 text-xs text-[var(--ink-secondary)]"
                   >
                     {language}
                   </span>
@@ -72,13 +70,10 @@ export function AboutSection(): ReactElement {
           {PROFILE.pillars.map((pillar) => (
             <article
               key={pillar.id}
-              className="dossier-card corner-accent reveal-on-scroll flex flex-col justify-between p-6"
+              className="dossier-card reveal-on-scroll flex flex-col justify-between p-6"
             >
               <div>
-                <span className="font-mono text-xs tracking-[0.2em] text-[var(--accent-ink)]">
-                  PILLAR {pillar.index}
-                </span>
-                <h3 className="mt-2.5 font-display text-lg font-semibold tracking-[-0.02em] text-[var(--ink-primary)]">
+                <h3 className="font-display text-lg font-semibold tracking-[-0.02em] text-[var(--ink-primary)]">
                   {pillar.title}
                 </h3>
                 <p className="mt-2.5 text-sm leading-relaxed text-[var(--ink-secondary)]">
@@ -86,7 +81,7 @@ export function AboutSection(): ReactElement {
                 </p>
               </div>
 
-              <footer className="mt-5 border-t border-[var(--surface-hairline)] pt-3 font-mono text-[11px] tracking-[0.06em] text-[var(--ink-muted)]">
+              <footer className="mt-5 border-t border-[var(--surface-hairline)] pt-3 text-xs leading-relaxed text-[var(--ink-muted)]">
                 {pillar.proofPoint}
               </footer>
             </article>

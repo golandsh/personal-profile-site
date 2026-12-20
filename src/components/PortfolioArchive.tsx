@@ -2,6 +2,7 @@
 
 import { type ReactElement, useState } from "react";
 import { FilterButton } from "@/components/FilterButton";
+import { FilterStatus } from "@/components/FilterStatus";
 import { PortfolioCard } from "@/components/PortfolioCard";
 import type { PortfolioDomain, PortfolioProject } from "@/types/profile";
 
@@ -38,7 +39,7 @@ export function PortfolioArchive({
 
   return (
     <section>
-      <h2 className="visually-hidden">Project Catalog</h2>
+      <h2 className="visually-hidden">Projects</h2>
       <div
         role="group"
         aria-label="Filter portfolio items by domain"
@@ -55,8 +56,14 @@ export function PortfolioArchive({
         ))}
       </div>
 
+      <FilterStatus
+        count={filteredProjects.length}
+        total={projects.length}
+        noun="projects"
+      />
+
       {filteredProjects.length === 0 ? (
-        <div className="border border-[var(--surface-hairline)] bg-[var(--surface-panel)] p-8 text-center font-mono text-sm text-[var(--ink-muted)]">
+        <div className="border border-[var(--surface-hairline)] bg-[var(--surface-panel)] p-8 text-center text-sm text-[var(--ink-muted)]">
           No portfolio items in this category yet.
         </div>
       ) : (

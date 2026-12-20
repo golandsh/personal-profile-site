@@ -1,8 +1,9 @@
 "use client";
 
-import { Calendar, MapPin } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import { type ReactElement, useState } from "react";
 import { FilterButton } from "@/components/FilterButton";
+import { FilterStatus } from "@/components/FilterStatus";
 import { PageSection } from "@/components/PageSection";
 import { SectionHeading } from "@/components/SectionHeading";
 import { TechList } from "@/components/TechList";
@@ -22,6 +23,9 @@ const FILTER_OPTIONS: readonly FilterOption[] = [
   { id: "frontend-product", label: "Frontend & Product" },
 ];
 
+/** Latest roles are shown in full; older ones collapse to a summary. */
+const EXPANDED_ROLE_COUNT = 3;
+
 export function filterCareerRoles(
   roles: readonly CareerRole[],
   filter: CareerFilter,
@@ -32,6 +36,96 @@ export function filterCareerRoles(
   return roles.filter((role) => role.focusAreas.includes(filter));
 }
 
+interface RoleProps {
+  readonly entry: CareerRole;
+}
+
+function RoleHeader({ entry }: RoleProps): ReactElement {
+  return (
+    <div className="dossier-card-split">
+      <div>
+        <h3 className="font-display text-xl font-bold tracking-[-0.02em] text-[var(--ink-primary)] sm:text-2xl">
+          {entry.company}
+        </h3>
+        <p className="mt-1 text-base font-medium text-[var(--accent-ink)]">
+          {entry.role}
+        </p>
+      </div>
+      <div className="mt-2 flex flex-col gap-0.5 text-sm text-[var(--ink-muted)] sm:mt-0 sm:items-end">
+        <span className="font-medium text-[var(--ink-primary)]">
+          {entry.period}
+        </span>
+        <span>{entry.duration}</span>
+        <span>{entry.location}</span>
+      </div>
+    </div>
+  );
+}
+
+function RoleDetails({ entry }: RoleProps): ReactElement {
+  return (
+    <>
+      <ul className="mt-4 max-w-4xl space-y-2.5 text-sm leading-relaxed text-[var(--ink-secondary)] sm:text-base">
+        {entry.highlights.map((highlight) => (
+          <li key={highlight} className="flex items-start gap-3">
+            <span
+              aria-hidden="true"
+              className="mt-2 h-1.5 w-1.5 shrink-0 bg-[var(--accent-ink)] sm:mt-2.5"
+            />
+            <span>{highlight}</span>
+          </li>
+        ))}
+      </ul>
+
+      {entry.technologies.length > 0 ? (
+        <div className="mt-5">
+          <TechList
+            label={`Technologies used at ${entry.company}`}
+            items={entry.technologies}
+          />
+        </div>
+      ) : null}
+    </>
+  );
+}
+
+const ROLE_SUMMARY_CLASS =
+  "mt-4 block max-w-4xl text-base leading-relaxed text-[var(--ink-primary)]";
+
+function ExpandedRole({ entry }: RoleProps): ReactElement {
+  return (
+    <article className="dossier-card reveal-on-scroll p-6 sm:p-7">
+      <RoleHeader entry={entry} />
+      <p className={ROLE_SUMMARY_CLASS}>{entry.summary}</p>
+      <RoleDetails entry={entry} />
+    </article>
+  );
+}
+
+function CollapsibleRole({ entry }: RoleProps): ReactElement {
+  return (
+    <article className="dossier-card reveal-on-scroll">
+      <details className="group">
+        <summary className="cursor-pointer list-none p-6 group-open:pb-0 sm:p-7 sm:group-open:pb-0 [&::-webkit-details-marker]:hidden">
+          <RoleHeader entry={entry} />
+          <span className={ROLE_SUMMARY_CLASS}>{entry.summary}</span>
+          <span className="mt-3 inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--accent-ink)]">
+            <span className="group-open:hidden">Show details</span>
+            <span className="hidden group-open:inline">Hide details</span>
+            <ChevronDown
+              className="h-4 w-4 group-open:rotate-180 motion-safe:transition-transform"
+              aria-hidden="true"
+            />
+          </span>
+        </summary>
+        <div className="px-6 pb-6 sm:px-7 sm:pb-7">
+          <RoleDetails entry={entry} />
+        </div>
+      </details>
+    </article>
+  );
+}
+
 interface CareerTimelineProps {
   readonly roles: readonly CareerRole[];
 }
@@ -40,13 +134,13 @@ export function CareerTimeline({ roles }: CareerTimelineProps): ReactElement {
   const [activeFilter, setActiveFilter] = useState<CareerFilter>("all");
 
   const visibleRoles = filterCareerRoles(roles, activeFilter);
+  // Based on the full list, so filtering never changes how a role is shown.
+  const expandedRoles = new Set(roles.slice(0, EXPANDED_ROLE_COUNT));
 
   return (
     <PageSection id="career">
       <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
         <SectionHeading
-          index="02"
-          eyebrow="Career Journey"
           title="Experience across the stack."
           subtitle="From .NET enterprise systems and building a team in Kyiv to AWS serverless integrations, agronomy pipelines, and SaaS product & payment ownership."
         />
@@ -68,90 +162,27 @@ export function CareerTimeline({ roles }: CareerTimelineProps): ReactElement {
         </div>
       </div>
 
-      <ol className="relative space-y-6 before:absolute before:inset-y-2 before:left-[11px] before:hidden before:w-px before:bg-gradient-to-b before:from-[var(--accent-ink)]/60 before:via-[var(--surface-hairline)] before:to-transparent md:space-y-8 md:pl-10 md:before:block">
+      <FilterStatus
+        count={visibleRoles.length}
+        total={roles.length}
+        noun="roles"
+      />
+
+      <ol className="relative space-y-5 before:absolute before:inset-y-2 before:left-[11px] before:hidden before:w-px before:bg-gradient-to-b before:from-[var(--accent-ink)]/60 before:via-[var(--surface-hairline)] before:to-transparent md:pl-10 md:before:block">
         {visibleRoles.map((entry) => (
           <li key={entry.id} className="relative">
             <span
               aria-hidden="true"
-              className={`absolute -left-10 top-7 hidden h-6 w-6 items-center justify-center border bg-[var(--surface-obsidian)] md:flex ${
-                entry.featured
-                  ? "border-[var(--accent-ink)]/80"
-                  : "border-[var(--surface-hairline)]"
-              }`}
+              className="absolute -left-10 top-7 hidden h-6 w-6 items-center justify-center border border-[var(--surface-hairline)] bg-[var(--surface-obsidian)] md:flex"
             >
-              <span
-                className={`h-2 w-2 ${
-                  entry.featured ? "bg-[var(--accent-ink)]" : "bg-[var(--ink-muted)]"
-                }`}
-              />
+              <span className="h-2 w-2 bg-[var(--accent-ink)]" />
             </span>
 
-            <article className="dossier-card corner-accent reveal-on-scroll p-6 sm:p-7">
-              <header className="dossier-card-split border-b border-[var(--surface-hairline)] pb-5">
-                <div>
-                  <div className="flex flex-wrap items-center gap-2.5">
-                    <h3 className="font-display text-xl font-bold tracking-[-0.02em] text-[var(--ink-primary)] sm:text-2xl">
-                      {entry.company}
-                    </h3>
-                    {entry.featured ? (
-                      <span className="border border-[var(--accent-volt)]/40 bg-[var(--accent-volt-soft)] px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-[var(--accent-volt)]">
-                        Flagship Tenure
-                      </span>
-                    ) : null}
-                  </div>
-                  <p className="mt-1 text-base font-medium text-[var(--accent-ink)]">
-                    {entry.role}
-                  </p>
-                </div>
-
-                <div className="flex flex-col gap-1 font-mono text-xs text-[var(--ink-secondary)] sm:items-end">
-                  <span className="inline-flex items-center gap-1.5 text-[var(--ink-primary)]">
-                    <Calendar
-                      className="h-3.5 w-3.5 text-[var(--accent-ink)]"
-                      aria-hidden="true"
-                    />
-                    {entry.period}
-                  </span>
-                  <span className="text-[var(--ink-muted)]">
-                    {entry.duration}
-                  </span>
-                  <span className="inline-flex items-center gap-1.5 text-[var(--ink-muted)]">
-                    <MapPin
-                      className="h-3.5 w-3.5 opacity-75"
-                      aria-hidden="true"
-                    />
-                    {entry.location}
-                  </span>
-                </div>
-              </header>
-
-              <div className="mt-5 space-y-4">
-                <p className="text-sm leading-relaxed text-[var(--ink-primary)] sm:text-base">
-                  {entry.summary}
-                </p>
-
-                <ul className="space-y-2.5 text-sm leading-relaxed text-[var(--ink-secondary)]">
-                  {entry.highlights.map((bullet, index) => (
-                    <li key={index} className="flex items-start gap-3">
-                      <span
-                        aria-hidden="true"
-                        className="mt-2 h-1.5 w-1.5 shrink-0 bg-[var(--accent-ink)]"
-                      />
-                      <span>{bullet}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-
-              {entry.technologies.length > 0 ? (
-                <footer className="mt-6 border-t border-[var(--surface-hairline)] pt-4">
-                  <TechList
-                    label={`Technologies used at ${entry.company}`}
-                    items={entry.technologies}
-                  />
-                </footer>
-              ) : null}
-            </article>
+            {expandedRoles.has(entry) ? (
+              <ExpandedRole entry={entry} />
+            ) : (
+              <CollapsibleRole entry={entry} />
+            )}
           </li>
         ))}
       </ol>

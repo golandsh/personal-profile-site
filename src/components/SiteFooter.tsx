@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { ReactElement } from "react";
 import { PROFILE } from "@/data/profile";
 
-const LINK_CLASS = "py-2 transition-colors hover:text-[var(--accent-ink)]";
+const LINK_CLASS = "inline-flex min-h-11 items-center transition-colors hover:text-[var(--accent-ink)]";
 
 const PAGE_LINKS = [
   { label: "About", href: "/#about" },
@@ -18,7 +18,7 @@ const SOCIAL_LINKS = [
 
 export function SiteFooter(): ReactElement {
   return (
-    <footer className="border-t border-[var(--surface-hairline)] bg-[var(--surface-footer)] py-10">
+    <footer className="border-t border-[var(--surface-hairline)] bg-[var(--surface-footer)] pt-10 pb-24">
       <div className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-6 px-5 sm:flex-row sm:items-center sm:px-8">
         <div>
           <div className="flex items-center gap-2.5">
@@ -29,13 +29,13 @@ export function SiteFooter(): ReactElement {
               {PROFILE.name}
             </span>
           </div>
-          <p className="mt-1 font-mono text-xs text-[var(--ink-muted)]">
-            © 2026 {PROFILE.name} · {PROFILE.location} ({PROFILE.coordinates})
+          <p className="mt-1 text-xs text-[var(--ink-muted)]">
+            © 2026 {PROFILE.name} · {PROFILE.location}
           </p>
         </div>
 
         <nav aria-label="Footer">
-          <ul className="flex flex-wrap items-center gap-x-5 gap-y-2 font-mono text-xs uppercase tracking-[0.12em] text-[var(--ink-muted)]">
+          <ul className="flex flex-wrap items-center gap-x-5 gap-y-1 text-sm text-[var(--ink-muted)]">
             {PAGE_LINKS.map(({ label, href }) => (
               <li key={label}>
                 <Link href={href} className={LINK_CLASS}>

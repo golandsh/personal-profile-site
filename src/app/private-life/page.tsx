@@ -18,9 +18,9 @@ export default function PrivateLifePage(): ReactElement {
         <BackToProfileLink />
 
         <header className="mb-12 border-b border-[var(--surface-hairline)] pb-10">
-          <div className="mb-4 inline-flex items-center gap-2.5 border border-amber-500/40 bg-amber-500/10 px-3 py-1 font-mono text-xs uppercase tracking-[0.18em] text-[var(--ink-primary)]">
-            <Hammer className="h-3.5 w-3.5 text-amber-500" aria-hidden="true" />
-            <span>Under Construction</span>
+          <div className="mb-4 inline-flex items-center gap-2.5 border border-[var(--ink-warning)]/40 bg-[var(--surface-chip)] px-3 py-1 text-xs font-medium text-[var(--ink-primary)]">
+            <Hammer className="h-3.5 w-3.5 text-[var(--ink-warning)]" aria-hidden="true" />
+            <span>Under construction</span>
           </div>
 
           <h1 className="font-display text-4xl font-bold tracking-[-0.035em] text-[var(--ink-primary)] sm:text-5xl">

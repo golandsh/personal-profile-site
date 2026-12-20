@@ -19,6 +19,8 @@ pnpm vitest run -t "partial test name"          # Tests matching a name
 
 Tests are colocated as `src/**/*.test.{ts,tsx}` and run in jsdom. `src/test/setup.ts` mocks `server-only` globally, so server modules can be imported in tests. Vitest `globals` is off: import `describe`/`it`/`expect`/`vi` from `vitest` explicitly.
 
+Keep command output short: send long test, build and diff output to a file outside the repo, then read only the relevant part. Always check the command's exit code, not just the output you read.
+
 ## Stack & conventions
 
 Next.js 15 App Router, React 19, strict TypeScript, Tailwind CSS v4 (via `@tailwindcss/postcss`), Zod v4, `lucide-react` icons. Path alias `@/*` → `src/*`.

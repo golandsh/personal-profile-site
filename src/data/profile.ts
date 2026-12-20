@@ -6,7 +6,6 @@ export const PROFILE: Profile = ProfileSchema.parse({
   title: "Senior Full Stack Developer & Technical Lead",
   tagline: "Building dependable software, one practical system at a time.",
   location: "Tel Aviv District, Israel",
-  coordinates: "32.0853° N · 34.7818° E",
   email: "golandsh@gmail.com",
   linkedinUrl: "https://www.linkedin.com/in/shlomi-goland-37659346",
   githubUrl: "https://github.com/golandsh",
@@ -22,33 +21,26 @@ export const PROFILE: Profile = ProfileSchema.parse({
   metrics: [
     {
       id: "experience",
-      value: "10+ YRS",
-      label: "Full Stack & Leadership",
-      detail: "SaaS, fintech, agritech, municipal & enterprise systems",
+      value: "10+ years",
+      label: "Full-stack experience",
+      detail: "SaaS, payments, agritech, municipal and enterprise systems",
     },
     {
-      id: "payments",
-      value: "SYSTEMS",
-      label: "Billing & Integrations",
-      detail: "Recurly subscriptions, toll-road batching & schema mappers",
+      id: "integration",
+      value: "4–6 → 1",
+      label: "API calls per toll-road trip",
+      detail: "Road 6 North integration redesign at Pango",
     },
     {
-      id: "leadership",
-      value: "TEAM LEAD",
-      label: "Mentoring & Simplification",
-      detail: "Helped build the Kyiv division & simplified legacy services",
-    },
-    {
-      id: "ai-edge",
-      value: "AI TOOLS",
-      label: "Agents & Workflows",
-      detail: "LangChain, Gemini voice agents, Cursor & Claude Code",
+      id: "simplification",
+      value: "1,000s → 5",
+      label: "Lines of code",
+      detail: "Duplicated multi-team service at Pilat Media",
     },
   ],
   pillars: [
     {
       id: "payments-revenue",
-      index: "01",
       title: "Payments & Rule Engines",
       description:
         "Untangling complex payment flows (from 40+ parameter legacy forms to recurring billing), maintaining Recurly lifecycles, and building domain-based signature rule engines.",
@@ -56,7 +48,6 @@ export const PROFILE: Profile = ProfileSchema.parse({
     },
     {
       id: "cloud-integrations",
-      index: "02",
       title: "Integrations & Simplification",
       description:
         "Consolidating chatty multi-call integrations into clean batched workflows (Road 6 North), building schema-mapping sync services, and trimming duplicated legacy code.",
@@ -64,7 +55,6 @@ export const PROFILE: Profile = ProfileSchema.parse({
     },
     {
       id: "frontend-engines",
-      index: "03",
       title: "Product Frontends & Testing",
       description:
         "Building drag-and-drop editors, greenfield crop-planning apps in Vue and Java, and automated cross-client email testing workflows via the Email on Acid API.",
@@ -72,7 +62,6 @@ export const PROFILE: Profile = ProfileSchema.parse({
     },
     {
       id: "leadership-ai",
-      index: "04",
       title: "Teamwork & Practical AI",
       description:
         "Supporting teammates through code reviews and mentoring while building real AI tools—from LangChain signature agents to embeddable Gemini voice agents.",
@@ -87,7 +76,6 @@ export const PROFILE: Profile = ProfileSchema.parse({
       period: "May 2021 — Jul 2026",
       duration: "5 yrs 3 mos",
       location: "Tel Aviv, Israel",
-      featured: true,
       focusAreas: ["frontend-product", "cloud-payments", "leadership"],
       summary:
         "Worked on the core signature editor, rule-based assignment, automated Email on Acid testing, LangChain AI agents, Recurly billing, and CRM integrations.",
@@ -121,7 +109,6 @@ export const PROFILE: Profile = ProfileSchema.parse({
       period: "Oct 2019 — Jan 2021",
       duration: "1 yr 4 mos",
       location: "Tel Aviv, Israel",
-      featured: false,
       focusAreas: ["frontend-product", "cloud-payments"],
       summary:
         "Picked up Java and Vue from scratch to build a greenfield agronomy platform helping farmers plan crop plantings and analyze crop-mineral data.",
@@ -139,7 +126,6 @@ export const PROFILE: Profile = ProfileSchema.parse({
       period: "Jan 2017 — Aug 2019",
       duration: "2 yrs 8 mos",
       location: "Petah Tikva, Israel",
-      featured: true,
       focusAreas: ["cloud-payments", "frontend-product"],
       summary:
         "Reworked the Road 6 North toll integration to cut multi-call traffic down to 1 call per trip, and migrated microservices toward AWS serverless.",
@@ -157,7 +143,6 @@ export const PROFILE: Profile = ProfileSchema.parse({
       period: "Jul 2014 — Jan 2017",
       duration: "2 yrs 7 mos",
       location: "Holon, Israel",
-      featured: true,
       focusAreas: ["leadership", "cloud-payments"],
       summary:
         "Led a backend engineering squad handling monetary transactions, financial auditing, and municipal web services.",
@@ -175,7 +160,6 @@ export const PROFILE: Profile = ProfileSchema.parse({
       period: "May 2009 — Jun 2014",
       duration: "5 yrs 2 mos",
       location: "Bnei Brak, Israel",
-      featured: true,
       focusAreas: ["leadership", "cloud-payments"],
       summary:
         "Focused on large-scale TV broadcast scheduling, simplified duplicated legacy services, and helped build the Kyiv engineering branch.",
@@ -193,7 +177,6 @@ export const PROFILE: Profile = ProfileSchema.parse({
       period: "Mar 2007 — Apr 2009",
       duration: "2 yrs 2 mos",
       location: "Bnei Brak, Israel",
-      featured: false,
       focusAreas: ["cloud-payments", "frontend-product"],
       summary:
         "Built a shared schema-mapping synchronization service for RAD, brought and rewrote Mansion from Singapore to Israel, and migrated Magic modules to .NET.",
@@ -211,7 +194,6 @@ export const PROFILE: Profile = ProfileSchema.parse({
       period: "Mar 2006 — Mar 2007",
       duration: "1 yr 1 mo",
       location: "Petah Tikva, Israel",
-      featured: false,
       focusAreas: ["frontend-product"],
       summary:
         "Built public-sector web software for institutional management and attendance-based funding.",
@@ -224,7 +206,6 @@ export const PROFILE: Profile = ProfileSchema.parse({
   capabilities: [
     {
       id: "languages-frontend",
-      code: "SYS.01",
       title: "Languages & Frontend",
       items: [
         "TypeScript & JavaScript",
@@ -237,7 +218,6 @@ export const PROFILE: Profile = ProfileSchema.parse({
     },
     {
       id: "backend-integrations",
-      code: "SYS.02",
       title: "Backend & Integrations",
       items: [
         "Node.js & ASP.NET",
@@ -250,7 +230,6 @@ export const PROFILE: Profile = ProfileSchema.parse({
     },
     {
       id: "cloud-data",
-      code: "SYS.03",
       title: "Cloud, DevOps & Data",
       items: [
         "AWS (Lambda, SQS)",
@@ -263,7 +242,6 @@ export const PROFILE: Profile = ProfileSchema.parse({
     },
     {
       id: "ai-leadership",
-      code: "SYS.04",
       title: "AI & Leadership",
       items: [
         "Gemini Voice Agents",

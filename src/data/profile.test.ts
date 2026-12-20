@@ -13,7 +13,6 @@ function createValidLiveProject(
 ): Extract<PortfolioProject, { status: "live" }> {
   return {
     id: "live-sample",
-    code: "PRJ-10",
     title: "Production Billing Service",
     domain: "Payments",
     organization: "WiseStamp",
@@ -114,6 +113,15 @@ describe("profile and portfolio data contracts", () => {
     expect(withRepo.success).toBe(true);
   });
 
+  it("accepts an upcoming project without links or a release note", () => {
+    const upcoming: unknown = {
+      ...createValidLiveProject(),
+      status: "upcoming",
+      liveUrl: undefined,
+    };
+    expect(PortfolioProjectSchema.safeParse(upcoming).success).toBe(true);
+  });
+
   it("rejects malformed or unsafe PortfolioProjectSchema payloads", () => {
     const unsafeLiveUrl: unknown = createValidLiveProject({
       liveUrl: "javascript:alert(1)",
@@ -137,15 +145,6 @@ describe("profile and portfolio data contracts", () => {
       liveUrl: undefined,
     };
     expect(PortfolioProjectSchema.safeParse(missingLiveUrl).success).toBe(
-      false,
-    );
-
-    const missingTargetRelease: unknown = {
-      ...createValidLiveProject(),
-      status: "upcoming",
-      liveUrl: undefined,
-    };
-    expect(PortfolioProjectSchema.safeParse(missingTargetRelease).success).toBe(
       false,
     );
 

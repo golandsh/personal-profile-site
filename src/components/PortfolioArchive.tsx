@@ -1,6 +1,8 @@
 "use client";
 
-import { type ReactElement, useMemo, useState } from "react";
+import { type ReactElement, useState } from "react";
+import { FilterButton } from "@/components/FilterButton";
+import { FilterStatus } from "@/components/FilterStatus";
 import { PortfolioCard } from "@/components/PortfolioCard";
 import type { PortfolioDomain, PortfolioProject } from "@/types/profile";
 
@@ -33,52 +35,35 @@ export function PortfolioArchive({
 }: PortfolioArchiveProps): ReactElement {
   const [selectedDomain, setSelectedDomain] = useState<PortfolioFilter>("All");
 
-  const filteredProjects = useMemo(
-    () => filterPortfolioProjects(projects, selectedDomain),
-    [projects, selectedDomain],
-  );
+  const filteredProjects = filterPortfolioProjects(projects, selectedDomain);
 
   return (
     <section>
-      <h2 className="visually-hidden">Project Catalog</h2>
+      <h2 className="visually-hidden">Projects</h2>
       <div
         role="group"
         aria-label="Filter portfolio items by domain"
         className="mb-8 flex flex-wrap gap-2"
       >
-        {DOMAIN_FILTERS.map((domain) => {
-          const active = selectedDomain === domain;
-          const count = filterPortfolioProjects(projects, domain).length;
-
-          return (
-            <button
-              key={domain}
-              type="button"
-              aria-pressed={active}
-              onClick={() => setSelectedDomain(domain)}
-              className={`inline-flex min-h-11 items-center gap-2 border px-3.5 font-mono text-xs uppercase tracking-[0.08em] transition-colors ${
-                active
-                  ? "border-[var(--accent-ink)] bg-[var(--accent-soft)] text-[var(--accent-ink-strong)]"
-                  : "border-[var(--surface-hairline)] bg-[var(--surface-panel)] text-[var(--ink-secondary)] hover:border-[var(--accent-ink)]/60 hover:text-[var(--ink-primary)]"
-              }`}
-            >
-              <span>{domain}</span>
-              <span
-                className={`px-1.5 py-0.5 text-[10px] ${
-                  active
-                    ? "bg-[var(--accent-solid)] font-bold text-[var(--accent-on-solid)]"
-                    : "bg-[var(--surface-chip)] text-[var(--ink-muted)]"
-                }`}
-              >
-                {count}
-              </span>
-            </button>
-          );
-        })}
+        {DOMAIN_FILTERS.map((domain) => (
+          <FilterButton
+            key={domain}
+            label={domain}
+            count={filterPortfolioProjects(projects, domain).length}
+            selected={selectedDomain === domain}
+            onSelect={() => setSelectedDomain(domain)}
+          />
+        ))}
       </div>
 
+      <FilterStatus
+        count={filteredProjects.length}
+        total={projects.length}
+        noun="projects"
+      />
+
       {filteredProjects.length === 0 ? (
-        <div className="border border-[var(--surface-hairline)] bg-[var(--surface-panel)] p-8 text-center font-mono text-sm text-[var(--ink-muted)]">
+        <div className="border border-[var(--surface-hairline)] bg-[var(--surface-panel)] p-8 text-center text-sm text-[var(--ink-muted)]">
           No portfolio items in this category yet.
         </div>
       ) : (

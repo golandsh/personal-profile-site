@@ -1,8 +1,11 @@
 import "server-only";
 import { z } from "zod";
 import { buildDigitalTwinSystemPrompt } from "@/lib/digital-twin-prompt";
-import type { ChatMessageInput } from "@/lib/digital-twin-schema";
-import { MissingEnvError, getN8nEnv } from "@/lib/env";
+import type {
+  ChatMessageInput,
+  DigitalTwinSuccess,
+} from "@/lib/digital-twin-types";
+import { getN8nEnv, type N8nEnv } from "@/lib/env";
 import {
   ProviderError,
   type ProviderErrorDetails,
@@ -43,12 +46,11 @@ const N8nResponseSchema = z
 export function formatConversationPrompt(
   messages: readonly ChatMessageInput[],
 ): string {
-  if (messages.length === 1) {
-    return messages[0]?.content.trim() ?? "";
-  }
-
+  const latestQuestion = messages.at(-1)?.content.trim() ?? "";
   const history = messages.slice(0, -1);
-  const latest = messages[messages.length - 1];
+  if (history.length === 0) {
+    return latestQuestion;
+  }
 
   const historyLines = history
     .map(
@@ -62,24 +64,24 @@ export function formatConversationPrompt(
     historyLines,
     "",
     "Current Question:",
-    latest?.content.trim() ?? "",
+    latestQuestion,
   ].join("\n");
-}
-
-export interface N8nReply {
-  readonly reply: string;
-  readonly model: string;
-}
-
-export interface RequestN8nOptions {
-  readonly fetchImpl?: typeof fetch;
-  readonly timeoutMs?: number;
-  readonly signal?: AbortSignal;
 }
 
 export interface N8nHealthOptions {
   readonly fetchImpl?: typeof fetch;
   readonly timeoutMs?: number;
+}
+
+export interface RequestN8nOptions extends N8nHealthOptions {
+  readonly signal?: AbortSignal;
+}
+
+function buildWebhookHeaders(env: N8nEnv): Record<string, string> {
+  return {
+    "ngrok-skip-browser-warning": "true",
+    ...(env.webhookSecret ? { "X-Webhook-Secret": env.webhookSecret } : {}),
+  };
 }
 
 /**
@@ -91,7 +93,7 @@ export interface N8nHealthOptions {
 export async function checkN8nHealth(
   options: N8nHealthOptions = {},
 ): Promise<boolean> {
-  let env: { readonly webhookUrl: string; readonly webhookSecret: string | null };
+  let env: N8nEnv;
   try {
     env = getN8nEnv();
   } catch {
@@ -100,78 +102,45 @@ export async function checkN8nHealth(
 
   const fetchImpl = options.fetchImpl ?? fetch;
   const timeoutMs = options.timeoutMs ?? N8N_HEALTH_TIMEOUT_MS;
-  const controller = new AbortController();
-  const timeoutHandle = setTimeout(() => {
-    controller.abort();
-  }, timeoutMs);
-
-  const headers: Record<string, string> = {
-    "ngrok-skip-browser-warning": "true",
-  };
-  if (env.webhookSecret) {
-    headers["X-Webhook-Secret"] = env.webhookSecret;
-  }
+  const deadline = createRequestDeadline(timeoutMs);
 
   try {
     const response = await fetchImpl(env.webhookUrl, {
       method: "GET",
-      headers,
-      signal: controller.signal,
+      headers: buildWebhookHeaders(env),
+      signal: deadline.signal,
       cache: "no-store",
     });
 
-    if (
-      response.status === 200 ||
-      response.status === 401 ||
-      response.status === 403
-    ) {
-      return true;
-    }
-
     if (response.status === 404) {
-      const bodyText = await response.text().catch(() => "");
+      const bodyText = await response.text();
       return bodyText.includes("not registered for GET requests");
     }
-
-    return false;
+    return [200, 401, 403].includes(response.status);
   } catch {
     return false;
   } finally {
-    clearTimeout(timeoutHandle);
+    deadline.clear();
   }
 }
 
 export async function requestN8nDigitalTwinReply(
   messages: readonly ChatMessageInput[],
   options: RequestN8nOptions = {},
-): Promise<N8nReply> {
-  let env: { readonly webhookUrl: string; readonly webhookSecret: string | null };
+): Promise<DigitalTwinSuccess> {
+  let env: N8nEnv;
   try {
     env = getN8nEnv();
-  } catch (error: unknown) {
-    if (error instanceof MissingEnvError) {
-      throw new N8nError(
-        "missing-config",
-        "Digital Twin webhook is not configured.",
-      );
-    }
+  } catch {
     throw new N8nError(
-      "upstream-error",
-      "Unable to initialize Digital Twin webhook.",
+      "missing-config",
+      "Digital Twin webhook is not configured.",
     );
   }
 
   const fetchImpl = options.fetchImpl ?? fetch;
   const timeoutMs = options.timeoutMs ?? N8N_TIMEOUT_MS;
   const deadline = createRequestDeadline(timeoutMs, options.signal);
-
-  const headers: Record<string, string> = {
-    "Content-Type": "application/json",
-    "ngrok-skip-browser-warning": "true",
-  };
-  if (env.webhookSecret) {
-    headers["X-Webhook-Secret"] = env.webhookSecret;
-  }
 
   const body = JSON.stringify({
     systemPrompt: buildDigitalTwinSystemPrompt(),
@@ -185,7 +154,10 @@ export async function requestN8nDigitalTwinReply(
   try {
     const response = await fetchImpl(env.webhookUrl, {
       method: "POST",
-      headers,
+      headers: {
+        "Content-Type": "application/json",
+        ...buildWebhookHeaders(env),
+      },
       body,
       signal: deadline.signal,
       cache: "no-store",
@@ -245,11 +217,9 @@ export async function requestN8nDigitalTwinReply(
       );
     }
 
-    const modelName = parsed.data.model?.trim();
     return {
       reply: replyText,
-      model:
-        modelName && modelName.length > 0 ? modelName : N8N_DEFAULT_MODEL_LABEL,
+      model: parsed.data.model?.trim() || N8N_DEFAULT_MODEL_LABEL,
     };
   } catch (error: unknown) {
     if (error instanceof N8nError) {

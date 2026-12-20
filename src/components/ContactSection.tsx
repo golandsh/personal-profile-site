@@ -4,16 +4,19 @@ import { CopyEmailButton } from "@/components/CopyEmailButton";
 import { SectionHeading } from "@/components/SectionHeading";
 import { PROFILE } from "@/data/profile";
 
+const SOCIAL_LINKS = [
+  { label: "LinkedIn", href: PROFILE.linkedinUrl },
+  { label: "GitHub", href: PROFILE.githubUrl },
+] as const;
+
 export function ContactSection(): ReactElement {
   return (
     <section id="contact" className="py-20 sm:py-24">
       <div className="mx-auto max-w-6xl px-5 sm:px-8">
-        <div className="dossier-card corner-accent p-7 sm:p-10 lg:p-12">
+        <div className="dossier-card p-7 sm:p-10 lg:p-12">
           <div className="grid grid-cols-1 items-center gap-8 lg:grid-cols-12">
             <div className="lg:col-span-7">
               <SectionHeading
-                index="05"
-                eyebrow="Initiate Contact"
                 title="Happy to connect."
                 subtitle="Open to senior full-stack, technical lead, and backend/cloud architecture conversations—feel free to reach out anytime."
               />
@@ -34,34 +37,24 @@ export function ContactSection(): ReactElement {
               <div className="grid grid-cols-1 items-start gap-3 sm:grid-cols-3">
                 <CopyEmailButton email={PROFILE.email} />
 
-                <a
-                  href={PROFILE.linkedinUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex min-h-12 items-center justify-center gap-1.5 border border-[var(--surface-hairline)] bg-[var(--surface-chip)] px-3.5 font-mono text-xs uppercase tracking-[0.12em] text-[var(--ink-primary)] transition-colors hover:border-[var(--accent-ink)] hover:text-[var(--accent-ink)]"
-                >
-                  <span>LinkedIn</span>
-                  <ArrowUpRight
-                    className="h-4 w-4 text-[var(--accent-ink)]"
-                    aria-hidden="true"
-                  />
-                </a>
-
-                <a
-                  href={PROFILE.githubUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex min-h-12 items-center justify-center gap-1.5 border border-[var(--surface-hairline)] bg-[var(--surface-chip)] px-3.5 font-mono text-xs uppercase tracking-[0.12em] text-[var(--ink-primary)] transition-colors hover:border-[var(--accent-ink)] hover:text-[var(--accent-ink)]"
-                >
-                  <span>GitHub</span>
-                  <ArrowUpRight
-                    className="h-4 w-4 text-[var(--accent-ink)]"
-                    aria-hidden="true"
-                  />
-                </a>
+                {SOCIAL_LINKS.map(({ label, href }) => (
+                  <a
+                    key={label}
+                    href={href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex min-h-12 items-center justify-center gap-1.5 border border-[var(--surface-hairline)] bg-[var(--surface-chip)] px-3.5 text-sm font-medium text-[var(--ink-primary)] transition-colors hover:border-[var(--accent-ink)] hover:text-[var(--accent-ink)]"
+                  >
+                    <span>{label}</span>
+                    <ArrowUpRight
+                      className="h-4 w-4 text-[var(--accent-ink)]"
+                      aria-hidden="true"
+                    />
+                  </a>
+                ))}
               </div>
 
-              <p className="font-mono text-xs text-[var(--ink-muted)]">
+              <p className="text-sm text-[var(--ink-muted)]">
                 {PROFILE.location} · {PROFILE.languages.join(" / ")}
               </p>
             </div>

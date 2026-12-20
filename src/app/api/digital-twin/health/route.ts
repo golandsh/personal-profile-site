@@ -13,42 +13,35 @@ export interface DigitalTwinHealthResponse {
   readonly available: boolean;
 }
 
-export async function GET(): Promise<NextResponse<DigitalTwinHealthResponse>> {
+/** The env getters throw when their provider is not configured. */
+function isConfigured(readEnv: () => unknown): boolean {
+  try {
+    readEnv();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function checkAvailability(): Promise<boolean> {
   const provider = getActiveLlmProvider();
-
-  if (provider === "gemini") {
-    let available = false;
-    try {
-      getGeminiEnv();
-      available = true;
-    } catch {
-      available = false;
+  switch (provider) {
+    case "gemini":
+      return isConfigured(getGeminiEnv);
+    case "openrouter":
+      return isConfigured(getOpenRouterEnv);
+    case "n8n":
+      return checkN8nHealth();
+    default: {
+      const exhaustive: never = provider;
+      throw new Error(`Unhandled LLM provider: ${String(exhaustive)}`);
     }
-
-    return NextResponse.json(
-      { available },
-      { status: 200, headers: { "Cache-Control": "no-store" } },
-    );
   }
+}
 
-  if (provider === "openrouter") {
-    let available = false;
-    try {
-      getOpenRouterEnv();
-      available = true;
-    } catch {
-      available = false;
-    }
-
-    return NextResponse.json(
-      { available },
-      { status: 200, headers: { "Cache-Control": "no-store" } },
-    );
-  }
-
-  const available = await checkN8nHealth();
+export async function GET(): Promise<NextResponse<DigitalTwinHealthResponse>> {
   return NextResponse.json(
-    { available },
-    { status: 200, headers: { "Cache-Control": "no-store" } },
+    { available: await checkAvailability() },
+    { headers: { "Cache-Control": "no-store" } },
   );
 }

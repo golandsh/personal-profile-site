@@ -1,4 +1,4 @@
-import { ArrowDownRight, FolderGit2, MapPin } from "lucide-react";
+import { MapPin } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import type { ReactElement } from "react";
@@ -7,130 +7,89 @@ import { PROFILE } from "@/data/profile";
 
 export function HeroSection(): ReactElement {
   return (
-    <section className="relative border-b border-[var(--surface-hairline)] py-16 sm:py-24 lg:py-28">
+    <section className="border-b border-[var(--surface-hairline)] py-12 sm:py-20 lg:py-24">
       <div className="mx-auto grid max-w-6xl grid-cols-1 items-start gap-12 px-5 sm:px-8 lg:grid-cols-12 lg:gap-10">
         <div className="lg:col-span-7">
-          <div className="mb-6 inline-flex items-center gap-2.5 border border-[var(--surface-hairline)] bg-[var(--surface-chip)] px-3.5 py-1.5 font-mono text-xs tracking-[0.14em] uppercase text-[var(--ink-primary)]">
-            <span className="status-dot" aria-hidden="true" />
+          <p className="mb-5 inline-flex items-center gap-2.5 text-sm font-medium text-[var(--ink-secondary)]">
+            <span className="status-dot shrink-0" aria-hidden="true" />
             <span>{PROFILE.availabilityStatus}</span>
-          </div>
+          </p>
 
-          <h1 className="font-display text-4xl font-bold leading-[1.04] tracking-[-0.04em] text-[var(--ink-primary)] sm:text-6xl lg:text-[4.15rem]">
+          <h1 className="font-display text-5xl font-bold leading-[1.04] tracking-[-0.04em] text-[var(--ink-primary)] sm:text-6xl lg:text-[4.15rem]">
             {PROFILE.name}
-            <span className="mt-3 block text-2xl font-semibold leading-[1.18] tracking-[-0.025em] text-[var(--accent-ink)] sm:text-3xl lg:text-[2.1rem]">
-              {PROFILE.tagline}
-            </span>
           </h1>
+          <p className="mt-3 font-display text-xl font-semibold tracking-[-0.02em] text-balance text-[var(--ink-primary)] sm:text-2xl">
+            {PROFILE.title}
+          </p>
+          <p className="mt-2 font-display text-lg font-medium tracking-[-0.015em] text-balance text-[var(--accent-ink)] sm:text-xl">
+            {PROFILE.tagline}
+          </p>
 
           <p className="mt-6 max-w-2xl text-base leading-relaxed text-[var(--ink-secondary)] sm:text-lg">
             {PROFILE.heroLead}
           </p>
 
-          <div className="mt-9 flex flex-wrap items-center gap-3.5">
-            <Link
-              href="/#career"
-              className="inline-flex min-h-12 items-center gap-2 bg-[var(--accent-solid)] px-6 text-sm font-bold tracking-[0.04em] text-[var(--accent-on-solid)] transition-colors hover:bg-[var(--accent-solid-hover)]"
-            >
-              <span>Explore Career Journey</span>
-              <ArrowDownRight className="h-4 w-4" aria-hidden="true" />
-            </Link>
-
-            <OpenDigitalTwinButton />
-
+          <div className="mt-8 flex flex-wrap items-center gap-3">
             <Link
               href="/portfolio"
-              className="inline-flex min-h-12 items-center gap-2 border border-[var(--surface-hairline)] bg-[var(--surface-chip)] px-5 text-sm font-semibold text-[var(--ink-primary)] transition-colors hover:border-[var(--accent-ink)] hover:text-[var(--accent-ink)]"
+              className="inline-flex min-h-12 items-center bg-[var(--accent-solid)] px-6 text-sm font-bold text-[var(--accent-on-solid)] transition-colors hover:bg-[var(--accent-solid-hover)]"
             >
-              <FolderGit2 className="h-4 w-4 text-[var(--accent-ink)]" aria-hidden="true" />
-              <span>Portfolio Archive</span>
+              View my work
             </Link>
-          </div>
-
-          <div className="mt-10 flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-[var(--surface-hairline)] pt-6 font-mono text-xs text-[var(--ink-muted)]">
-            <span className="inline-flex items-center gap-1.5">
-              <MapPin className="h-3.5 w-3.5 text-[var(--accent-ink)]" aria-hidden="true" />
-              {PROFILE.location}
-            </span>
-            <span aria-hidden="true" className="hidden opacity-40 sm:inline">
-              /
-            </span>
-            <span>{PROFILE.coordinates}</span>
-            <span aria-hidden="true" className="hidden opacity-40 sm:inline">
-              /
-            </span>
-            <span>{PROFILE.languages.join(" · ")}</span>
+            <Link
+              href="/#contact"
+              className="inline-flex min-h-12 items-center border border-[var(--accent-ink)]/60 bg-[var(--surface-chip)] px-6 text-sm font-bold text-[var(--ink-primary)] transition-colors hover:border-[var(--accent-ink)] hover:text-[var(--accent-ink)]"
+            >
+              Get in touch
+            </Link>
+            <OpenDigitalTwinButton />
           </div>
         </div>
 
         <aside
-          aria-label="Profile Summary Card"
+          aria-label="Profile summary"
           className="dossier-card corner-accent lg:col-span-5"
         >
-          <div className="flex items-center justify-between gap-4 border-b border-[var(--surface-hairline)] px-5 py-4">
-            <div>
-              <div className="font-mono text-[11px] tracking-[0.18em] uppercase text-[var(--accent-ink)]">
-                {"//"} PROFILE.SPEC
-              </div>
-              <div className="mt-1 font-display text-base font-semibold text-[var(--ink-primary)]">
-                {PROFILE.title}
-              </div>
-              <div className="mt-0.5 font-mono text-[11px] text-[var(--ink-muted)]">
+          <div className="flex items-end gap-5 p-5">
+            <Image
+              src={PROFILE.portraitPath}
+              alt={PROFILE.name}
+              width={448}
+              height={448}
+              sizes="(min-width: 1024px) 224px, 160px"
+              priority
+              className="h-40 w-40 shrink-0 bg-[var(--surface-panel)] object-cover object-[50%_60%] lg:h-56 lg:w-56"
+            />
+            <div className="min-w-0 space-y-2 text-sm text-[var(--ink-secondary)]">
+              <p className="flex items-start gap-1.5">
+                <MapPin
+                  className="mt-0.5 h-4 w-4 shrink-0 text-[var(--accent-ink)]"
+                  aria-hidden="true"
+                />
                 {PROFILE.location}
-              </div>
-            </div>
-
-            <div className="relative h-20 w-20 shrink-0 overflow-hidden border border-[var(--accent-ink)]/50 bg-[var(--surface-panel)]">
-              <Image
-                src={PROFILE.portraitPath}
-                alt={PROFILE.name}
-                width={160}
-                height={160}
-                priority
-                className="h-full w-full object-cover object-[50%_26%]"
-              />
+              </p>
+              <p>Speaks {PROFILE.languages.join(", ")}</p>
             </div>
           </div>
 
-          <div className="grid grid-cols-1 divide-y divide-[var(--surface-hairline)] sm:grid-cols-2 sm:divide-x sm:divide-y-0">
-            {PROFILE.metrics.map((metric, index) => (
+          <dl className="divide-y divide-[var(--surface-hairline)] border-t border-[var(--surface-hairline)]">
+            {PROFILE.metrics.map((metric) => (
               <div
                 key={metric.id}
-                className={`p-5 ${index >= 2 ? "sm:border-t sm:border-[var(--surface-hairline)]" : ""}`}
+                className="grid grid-cols-[7.5rem_minmax(0,1fr)] items-baseline gap-4 px-5 py-4"
               >
-                <div className="font-mono text-2xl font-semibold tracking-tight text-[var(--ink-primary)]">
-                  {metric.value}
-                </div>
-                <div className="mt-1 text-xs font-semibold tracking-[0.08em] uppercase text-[var(--accent-ink)]">
+                <dt className="col-start-2 row-start-1 text-sm font-semibold text-[var(--ink-primary)]">
                   {metric.label}
-                </div>
-                <p className="mt-2 text-xs leading-relaxed text-[var(--ink-muted)]">
-                  {metric.detail}
-                </p>
+                  <span className="mt-0.5 block text-xs font-normal leading-relaxed text-[var(--ink-muted)]">
+                    {metric.detail}
+                  </span>
+                </dt>
+                <dd className="col-start-1 row-start-1 font-display text-xl font-bold tracking-[-0.02em] whitespace-nowrap text-[var(--accent-ink)]">
+                  {metric.value}
+                </dd>
               </div>
             ))}
-          </div>
-
-          <div className="border-t border-[var(--surface-hairline)] bg-[var(--surface-panel)] px-5 py-4">
-            <div className="font-mono text-[11px] uppercase tracking-[0.16em] text-[var(--ink-muted)]">
-              Core Focus
-            </div>
-            <ul className="mt-2.5 flex flex-wrap gap-2">
-              {[
-                "Recurly Payments",
-                "AWS & GCP",
-                "Editor Engines",
-                "LangChain & Gemini",
-                "Cursor / Claude Code",
-              ].map((tag) => (
-                <li
-                  key={tag}
-                  className="border border-[var(--surface-hairline)] bg-[var(--surface-chip)] px-2.5 py-1 font-mono text-[11px] text-[var(--ink-secondary)]"
-                >
-                  {tag}
-                </li>
-              ))}
-            </ul>
-          </div>
+          </dl>
         </aside>
       </div>
     </section>

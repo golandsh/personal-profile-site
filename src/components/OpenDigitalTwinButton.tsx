@@ -29,9 +29,9 @@ export function OpenDigitalTwinButton({
     <button
       type="button"
       onClick={dispatchOpenDigitalTwin}
-      className="inline-flex min-h-12 items-center gap-2 border border-[var(--accent-ink)]/60 bg-[var(--accent-soft)] px-5 text-sm font-semibold text-[var(--accent-ink-strong)] transition-colors hover:bg-[var(--accent-solid)] hover:text-[var(--accent-on-solid)]"
+      className="inline-flex min-h-12 items-center gap-2 px-3 text-sm font-semibold text-[var(--accent-ink)] underline-offset-4 transition-colors hover:text-[var(--accent-ink-strong)] hover:underline"
     >
-      <Sparkles className="h-4 w-4 text-[var(--accent-volt)]" aria-hidden="true" />
+      <Sparkles className="h-4 w-4" aria-hidden="true" />
       <span>{label}</span>
     </button>
   );

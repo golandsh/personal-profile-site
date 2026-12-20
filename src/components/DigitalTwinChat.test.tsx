@@ -98,6 +98,8 @@ describe("DigitalTwinChat", () => {
     });
     expect(dialog).toBeVisible();
     expect(launcher).toHaveAttribute("hidden");
+    expect(launcher).not.toHaveTextContent(/concierge/i);
+    expect(dialog).not.toHaveTextContent(/concierge|dossier|briefing online/i);
 
     const textarea = within(dialog).getByLabelText(
       "Ask Shlomi Goland's Digital Twin a question",
@@ -322,6 +324,9 @@ describe("DigitalTwinChat", () => {
       "Network error reaching the Digital Twin. Please try again.",
     );
     expect(textarea).toHaveValue("What did you do at Taldor?");
+    expect(screen.getByRole("button", { name: "Retry Question" })).toHaveClass(
+      "min-h-11",
+    );
 
     await user.click(screen.getByRole("button", { name: "Retry Question" }));
     expect(await screen.findByRole("alert")).toHaveTextContent(

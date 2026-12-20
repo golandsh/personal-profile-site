@@ -1,9 +1,10 @@
 "use client";
 
 import { Moon, Sun } from "lucide-react";
-import { type ReactElement, useCallback, useEffect, useState } from "react";
+import { type ReactElement, useEffect, useState } from "react";
 
-type ColorSchemeOverride = "light" | "dark" | null;
+type ColorScheme = "light" | "dark";
+type ColorSchemeOverride = ColorScheme | null;
 
 const STORAGE_KEY = "color-scheme";
 
@@ -16,13 +17,18 @@ function readStoredScheme(): ColorSchemeOverride {
   }
 }
 
-function getSystemScheme(): "light" | "dark" {
-  if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
-    return "dark";
-  }
-  return window.matchMedia("(prefers-color-scheme: dark)").matches
-    ? "dark"
-    : "light";
+function getDarkSchemeQuery(): MediaQueryList | null {
+  return typeof window.matchMedia === "function"
+    ? window.matchMedia("(prefers-color-scheme: dark)")
+    : null;
+}
+
+function getSystemScheme(): ColorScheme {
+  return getDarkSchemeQuery()?.matches === false ? "light" : "dark";
+}
+
+function getOppositeScheme(scheme: ColorScheme): ColorScheme {
+  return scheme === "dark" ? "light" : "dark";
 }
 
 function applyMetaColorScheme(override: ColorSchemeOverride): void {
@@ -36,50 +42,42 @@ function applyMetaColorScheme(override: ColorSchemeOverride): void {
 
 export function ThemeToggle(): ReactElement {
   const [override, setOverride] = useState<ColorSchemeOverride>(null);
-  const [systemScheme, setSystemScheme] = useState<"light" | "dark">("dark");
+  const [systemScheme, setSystemScheme] = useState<ColorScheme>("dark");
 
   useEffect(() => {
-    const stored = readStoredScheme();
-    setOverride(stored);
-    applyMetaColorScheme(stored);
+    const syncStoredScheme = (): void => {
+      const stored = readStoredScheme();
+      setOverride(stored);
+      applyMetaColorScheme(stored);
+    };
+    const syncSystemScheme = (): void => {
+      setSystemScheme(getSystemScheme());
+    };
+    const handleStorage = (event: StorageEvent): void => {
+      if (event.key === STORAGE_KEY) {
+        syncStoredScheme();
+      }
+    };
 
-    if (typeof window.matchMedia === "function") {
-      const media = window.matchMedia("(prefers-color-scheme: dark)");
-      setSystemScheme(media.matches ? "dark" : "light");
+    syncStoredScheme();
+    syncSystemScheme();
 
-      const handleMediaChange = (event: MediaQueryListEvent): void => {
-        setSystemScheme(event.matches ? "dark" : "light");
-      };
-      media.addEventListener("change", handleMediaChange);
-
-      const handleStorage = (event: StorageEvent): void => {
-        if (event.key === STORAGE_KEY) {
-          const next = readStoredScheme();
-          setOverride(next);
-          applyMetaColorScheme(next);
-        }
-      };
-      window.addEventListener("storage", handleStorage);
-
-      return () => {
-        media.removeEventListener("change", handleMediaChange);
-        window.removeEventListener("storage", handleStorage);
-      };
-    }
-
-    return undefined;
+    const darkSchemeQuery = getDarkSchemeQuery();
+    darkSchemeQuery?.addEventListener("change", syncSystemScheme);
+    window.addEventListener("storage", handleStorage);
+    return () => {
+      darkSchemeQuery?.removeEventListener("change", syncSystemScheme);
+      window.removeEventListener("storage", handleStorage);
+    };
   }, []);
 
-  const currentRendered = override ?? systemScheme;
-  const targetScheme: "light" | "dark" =
-    currentRendered === "dark" ? "light" : "dark";
-
-  const handleToggle = useCallback((): void => {
-    const currentSys = getSystemScheme();
-    const rendered = readStoredScheme() ?? currentSys;
-    const nextTarget: "light" | "dark" = rendered === "dark" ? "light" : "dark";
-    const nextOverride: ColorSchemeOverride =
-      nextTarget === currentSys ? null : nextTarget;
+  const handleToggle = (): void => {
+    const currentSystemScheme = getSystemScheme();
+    const nextScheme = getOppositeScheme(
+      readStoredScheme() ?? currentSystemScheme,
+    );
+    const nextOverride =
+      nextScheme === currentSystemScheme ? null : nextScheme;
 
     try {
       if (nextOverride === null) {
@@ -93,10 +91,9 @@ export function ThemeToggle(): ReactElement {
 
     setOverride(nextOverride);
     applyMetaColorScheme(nextOverride);
-  }, []);
+  };
 
-  const label =
-    targetScheme === "light" ? "Switch to light mode" : "Switch to dark mode";
+  const label = `Switch to ${getOppositeScheme(override ?? systemScheme)} mode`;
 
   return (
     <button

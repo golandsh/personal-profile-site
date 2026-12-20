@@ -135,7 +135,7 @@ body {
   color: var(--ink-primary);
 }
 
-:where(a:any-link, button, [tabindex="-1"]):focus-visible {
+:where(a:any-link, button, summary, [tabindex="-1"]):focus-visible {
   outline: 3px solid var(--accent-ink);
   outline-offset: 3px;
 }
@@ -269,11 +269,6 @@ body {
     0 18px 40px -20px rgba(8, 145, 178, 0.22),
     inset 0 1px 0 rgba(56, 232, 255, 0.2), 0 20px 52px -24px rgba(34, 211, 238, 0.26)
   );
-}
-
-.dossier-card-grid {
-  display: grid;
-  gap: 1rem;
 }
 
 @container (min-width: 30rem) {

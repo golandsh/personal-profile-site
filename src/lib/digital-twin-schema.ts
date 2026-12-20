@@ -7,24 +7,7 @@ import {
   MAX_TOTAL_CONVERSATION_CHARS,
 } from "@/lib/digital-twin-types";
 
-export {
-  MAX_ASSISTANT_MESSAGE_LENGTH,
-  MAX_CONVERSATION_MESSAGES,
-  MAX_MESSAGE_LENGTH,
-  MAX_REQUEST_BODY_BYTES,
-  MAX_TOTAL_CONVERSATION_CHARS,
-  SUGGESTED_PROMPTS,
-  isDigitalTwinError,
-  isDigitalTwinSuccess,
-  type ChatMessageInput,
-  type ChatRole,
-  type DigitalTwinError,
-  type DigitalTwinSuccess,
-} from "@/lib/digital-twin-types";
-
-export const ChatRoleSchema = z.enum(["user", "assistant"]);
-
-export const ChatMessageInputSchema = z.discriminatedUnion("role", [
+const ChatMessageInputSchema = z.discriminatedUnion("role", [
   z.object({
     role: z.literal("user"),
     content: z
@@ -75,7 +58,3 @@ export const DigitalTwinRequestSchema = z
       message: `Conversation exceeds ${MAX_TOTAL_CONVERSATION_CHARS} total characters`,
     },
   );
-
-export type DigitalTwinRequest = Readonly<
-  z.infer<typeof DigitalTwinRequestSchema>
->;

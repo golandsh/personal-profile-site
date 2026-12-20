@@ -22,7 +22,6 @@ export const CareerRoleSchema = z.object({
   period: z.string().min(1),
   duration: z.string().min(1),
   location: z.string().min(1),
-  featured: z.boolean(),
   focusAreas: z.array(CareerFocusSchema).min(1),
   summary: z.string().min(1),
   highlights: z.array(z.string().min(1)).min(1),
@@ -33,7 +32,6 @@ export type CareerRole = Readonly<z.infer<typeof CareerRoleSchema>>;
 
 export const ArchitecturalPillarSchema = z.object({
   id: z.string().min(1),
-  index: z.string().min(1),
   title: z.string().min(1),
   description: z.string().min(1),
   proofPoint: z.string().min(1),
@@ -45,7 +43,6 @@ export type ArchitecturalPillar = Readonly<
 
 export const CapabilityGroupSchema = z.object({
   id: z.string().min(1),
-  code: z.string().min(1),
   title: z.string().min(1),
   items: z.array(z.string().min(1)).min(1),
 });
@@ -77,7 +74,6 @@ export const ProfileSchema = z.object({
   title: z.string().min(1),
   tagline: z.string().min(1),
   location: z.string().min(1),
-  coordinates: z.string().min(1),
   email: z.string().email(),
   linkedinUrl: SafeHttpsUrlSchema,
   githubUrl: SafeHttpsUrlSchema,
@@ -106,7 +102,6 @@ export type PortfolioDomain = z.infer<typeof PortfolioDomainSchema>;
 
 const PortfolioBaseSchema = z.object({
   id: z.string().min(1),
-  code: z.string().min(1),
   title: z.string().min(1),
   domain: PortfolioDomainSchema,
   organization: z.string().min(1),
@@ -125,7 +120,6 @@ export const PortfolioProjectSchema = z.discriminatedUnion("status", [
   }),
   PortfolioBaseSchema.extend({
     status: z.literal("upcoming"),
-    targetRelease: z.string().min(1),
   }),
 ]);
 

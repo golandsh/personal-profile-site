@@ -5,14 +5,15 @@ import {
   digitalTwinRateLimiter,
 } from "@/lib/digital-twin-rate-limit";
 import { logDigitalTwinFailure } from "@/lib/digital-twin-log";
+import { DigitalTwinRequestSchema } from "@/lib/digital-twin-schema";
 import {
-  DigitalTwinRequestSchema,
   MAX_REQUEST_BODY_BYTES,
+  clampAssistantReply,
+  type ChatMessageInput,
   type DigitalTwinError,
   type DigitalTwinSuccess,
-} from "@/lib/digital-twin-schema";
-import { clampAssistantReply } from "@/lib/digital-twin-types";
-import { getActiveLlmProvider } from "@/lib/env";
+} from "@/lib/digital-twin-types";
+import { getActiveLlmProvider, type LlmProvider } from "@/lib/env";
 import {
   GeminiError,
   OUT_OF_CREDITS_STATIC_REPLY,
@@ -38,18 +39,22 @@ function jsonError(
 ): NextResponse<DigitalTwinError> {
   return NextResponse.json(
     { error },
-    {
-      status,
-      headers: {
-        "Cache-Control": "no-store",
-        ...extraHeaders,
-      },
-    },
+    { status, headers: { "Cache-Control": "no-store", ...extraHeaders } },
   );
 }
 
-function mapGeminiError(
-  error: GeminiError,
+function jsonReply(
+  reply: string,
+  model: string,
+): NextResponse<DigitalTwinSuccess> {
+  return NextResponse.json(
+    { reply, model },
+    { headers: { "Cache-Control": "no-store" } },
+  );
+}
+
+function mapProviderError(
+  error: GeminiError | N8nError | OpenRouterError,
 ): NextResponse<DigitalTwinSuccess | DigitalTwinError> {
   switch (error.code) {
     case "missing-api-key":
@@ -57,21 +62,15 @@ function mapGeminiError(
         "Digital Twin is temporarily unavailable due to server configuration.",
         503,
       );
+    case "missing-config":
+    case "auth-error":
+      return jsonError(error.message, 503);
     case "credits-exhausted":
-      return NextResponse.json(
-        {
-          reply: OUT_OF_CREDITS_STATIC_REPLY,
-          model: "fallback",
-        },
-        {
-          status: 200,
-          headers: {
-            "Cache-Control": "no-store",
-          },
-        },
-      );
+      return jsonReply(OUT_OF_CREDITS_STATIC_REPLY, "fallback");
     case "rate-limited":
-      return jsonError(error.message, 429, { "Retry-After": "10" });
+      return jsonError(error.message, 429, {
+        "Retry-After": error instanceof N8nError ? "5" : "10",
+      });
     case "blocked":
       return jsonError(error.message, 422);
     case "client-aborted":
@@ -82,54 +81,27 @@ function mapGeminiError(
     case "upstream-error":
       return jsonError(error.message, 502);
     default: {
-      const exhaustive: never = error.code;
+      const exhaustive: never = error;
       return jsonError(`Unexpected error: ${String(exhaustive)}`, 502);
     }
   }
 }
 
-function mapOpenRouterError(
-  error: OpenRouterError,
-): NextResponse<DigitalTwinError> {
-  switch (error.code) {
-    case "missing-api-key":
-      return jsonError(
-        "Digital Twin is temporarily unavailable due to server configuration.",
-        503,
-      );
-    case "rate-limited":
-      return jsonError(error.message, 429, { "Retry-After": "10" });
-    case "client-aborted":
-      return jsonError(error.message, CLIENT_CLOSED_REQUEST);
-    case "timeout":
-      return jsonError(error.message, 504);
-    case "invalid-response":
-    case "upstream-error":
-      return jsonError(error.message, 502);
+function requestReply(
+  provider: LlmProvider,
+  messages: readonly ChatMessageInput[],
+  signal: AbortSignal,
+): Promise<DigitalTwinSuccess> {
+  switch (provider) {
+    case "gemini":
+      return requestGeminiDigitalTwinReply(messages, { signal });
+    case "n8n":
+      return requestN8nDigitalTwinReply(messages, { signal });
+    case "openrouter":
+      return requestDigitalTwinReply(messages, { signal });
     default: {
-      const exhaustive: never = error.code;
-      return jsonError(`Unexpected error: ${String(exhaustive)}`, 502);
-    }
-  }
-}
-
-function mapN8nError(error: N8nError): NextResponse<DigitalTwinError> {
-  switch (error.code) {
-    case "missing-config":
-    case "auth-error":
-      return jsonError(error.message, 503);
-    case "rate-limited":
-      return jsonError(error.message, 429, { "Retry-After": "5" });
-    case "client-aborted":
-      return jsonError(error.message, CLIENT_CLOSED_REQUEST);
-    case "timeout":
-      return jsonError(error.message, 504);
-    case "invalid-response":
-    case "upstream-error":
-      return jsonError(error.message, 502);
-    default: {
-      const exhaustive: never = error.code;
-      return jsonError(`Unexpected error: ${String(exhaustive)}`, 502);
+      const exhaustive: never = provider;
+      throw new Error(`Unhandled LLM provider: ${String(exhaustive)}`);
     }
   }
 }
@@ -195,15 +167,9 @@ export async function POST(
     return jsonError("Content-Type must be application/json.", 415);
   }
 
-  const declaredLength = request.headers.get("content-length");
-  if (declaredLength !== null) {
-    const parsedLength = Number(declaredLength);
-    if (
-      Number.isFinite(parsedLength) &&
-      parsedLength > MAX_REQUEST_BODY_BYTES
-    ) {
-      return jsonError("Request payload is too large.", 413);
-    }
+  // A missing or malformed length passes here; the bounded read below enforces the cap.
+  if (Number(request.headers.get("content-length")) > MAX_REQUEST_BODY_BYTES) {
+    return jsonError("Request payload is too large.", 413);
   }
 
   const bodyResult = await readBoundedRequestText(
@@ -255,48 +221,15 @@ export async function POST(
   }
 
   const provider = getActiveLlmProvider();
-  const providerOptions = { signal: request.signal };
   const startedAt = Date.now();
 
   try {
-    let result: { readonly reply: string; readonly model: string };
-    switch (provider) {
-      case "gemini":
-        result = await requestGeminiDigitalTwinReply(
-          validated.data.messages,
-          providerOptions,
-        );
-        break;
-      case "n8n":
-        result = await requestN8nDigitalTwinReply(
-          validated.data.messages,
-          providerOptions,
-        );
-        break;
-      case "openrouter":
-        result = await requestDigitalTwinReply(
-          validated.data.messages,
-          providerOptions,
-        );
-        break;
-      default: {
-        const exhaustive: never = provider;
-        throw new Error(`Unhandled LLM provider: ${String(exhaustive)}`);
-      }
-    }
-
-    return NextResponse.json(
-      {
-        reply: clampAssistantReply(result.reply),
-        model: result.model,
-      },
-      {
-        status: 200,
-        headers: {
-          "Cache-Control": "no-store",
-        },
-      },
+    const { reply, model } = await requestReply(
+      provider,
+      validated.data.messages,
+      request.signal,
     );
+    return jsonReply(clampAssistantReply(reply), model);
   } catch (error: unknown) {
     if (!(error instanceof ProviderError && error.code === "client-aborted")) {
       logDigitalTwinFailure({
@@ -305,14 +238,12 @@ export async function POST(
         durationMs: Date.now() - startedAt,
       });
     }
-    if (error instanceof GeminiError) {
-      return mapGeminiError(error);
-    }
-    if (error instanceof N8nError) {
-      return mapN8nError(error);
-    }
-    if (error instanceof OpenRouterError) {
-      return mapOpenRouterError(error);
+    if (
+      error instanceof GeminiError ||
+      error instanceof N8nError ||
+      error instanceof OpenRouterError
+    ) {
+      return mapProviderError(error);
     }
     return jsonError(
       "Unable to complete your request right now. Please try again.",

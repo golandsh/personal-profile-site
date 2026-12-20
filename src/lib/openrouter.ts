@@ -1,8 +1,12 @@
 import "server-only";
+import { setTimeout as delay } from "node:timers/promises";
 import { z } from "zod";
 import { buildDigitalTwinSystemPrompt } from "@/lib/digital-twin-prompt";
-import type { ChatMessageInput } from "@/lib/digital-twin-schema";
-import { MissingEnvError, getOpenRouterEnv } from "@/lib/env";
+import type {
+  ChatMessageInput,
+  DigitalTwinSuccess,
+} from "@/lib/digital-twin-types";
+import { getOpenRouterEnv, type OpenRouterEnv } from "@/lib/env";
 import {
   ProviderError,
   type ProviderErrorDetails,
@@ -61,59 +65,18 @@ const OpenRouterResponseSchema = z.object({
     .min(1),
 });
 
-function extractReplyText(
-  content:
-    | string
-    | readonly { readonly type: string; readonly text?: string }[]
-    | null,
-): string {
+type ReplyContent = z.infer<
+  typeof OpenRouterResponseSchema
+>["choices"][number]["message"]["content"];
+
+function extractReplyText(content: ReplyContent): string {
   if (typeof content === "string") {
     return content.trim();
   }
-  if (Array.isArray(content)) {
-    return content
-      .filter(
-        (part): part is { readonly type: "text"; readonly text: string } =>
-          part.type === "text" && typeof part.text === "string",
-      )
-      .map((part) => part.text)
-      .join("")
-      .trim();
-  }
-  return "";
-}
-
-function waitForDelay(ms: number, signal: AbortSignal): Promise<void> {
-  if (ms <= 0) {
-    return Promise.resolve();
-  }
-  return new Promise((resolve, reject) => {
-    if (signal.aborted) {
-      const abortError = new Error("Aborted");
-      abortError.name = "AbortError";
-      reject(abortError);
-      return;
-    }
-
-    const onAbort = (): void => {
-      clearTimeout(timer);
-      const abortError = new Error("Aborted");
-      abortError.name = "AbortError";
-      reject(abortError);
-    };
-
-    const timer = setTimeout(() => {
-      signal.removeEventListener("abort", onAbort);
-      resolve();
-    }, ms);
-
-    signal.addEventListener("abort", onAbort, { once: true });
-  });
-}
-
-export interface OpenRouterReply {
-  readonly reply: string;
-  readonly model: string;
+  return (content ?? [])
+    .map((part) => (part.type === "text" ? (part.text ?? "") : ""))
+    .join("")
+    .trim();
 }
 
 export interface RequestDigitalTwinOptions {
@@ -126,20 +89,14 @@ export interface RequestDigitalTwinOptions {
 export async function requestDigitalTwinReply(
   messages: readonly ChatMessageInput[],
   options: RequestDigitalTwinOptions = {},
-): Promise<OpenRouterReply> {
-  let env: { readonly apiKey: string; readonly siteUrl: string };
+): Promise<DigitalTwinSuccess> {
+  let env: OpenRouterEnv;
   try {
     env = getOpenRouterEnv();
-  } catch (error: unknown) {
-    if (error instanceof MissingEnvError) {
-      throw new OpenRouterError(
-        "missing-api-key",
-        "Digital Twin service is not configured.",
-      );
-    }
+  } catch {
     throw new OpenRouterError(
-      "upstream-error",
-      "Unable to initialize Digital Twin service.",
+      "missing-api-key",
+      "Digital Twin service is not configured.",
     );
   }
 
@@ -148,7 +105,6 @@ export async function requestDigitalTwinReply(
   const retryDelayMs = options.retryDelayMs ?? OPENROUTER_RATE_LIMIT_RETRY_MS;
   const deadline = createRequestDeadline(timeoutMs, options.signal);
 
-  const systemPrompt = buildDigitalTwinSystemPrompt();
   const requestBody = JSON.stringify({
     model: DIGITAL_TWIN_MODEL,
     models: [...DIGITAL_TWIN_FALLBACK_MODELS],
@@ -156,7 +112,7 @@ export async function requestDigitalTwinReply(
     temperature: 0.35,
     max_tokens: 1500,
     messages: [
-      { role: "system", content: systemPrompt },
+      { role: "system", content: buildDigitalTwinSystemPrompt() },
       ...messages.map((message) => ({
         role: message.role,
         content: message.content,
@@ -171,8 +127,8 @@ export async function requestDigitalTwinReply(
     "X-Title": "Shlomi Goland - Digital Twin",
   };
 
-  try {
-    let response = await fetchImpl(OPENROUTER_API_URL, {
+  const sendRequest = (): Promise<Response> =>
+    fetchImpl(OPENROUTER_API_URL, {
       method: "POST",
       headers: requestHeaders,
       body: requestBody,
@@ -180,15 +136,12 @@ export async function requestDigitalTwinReply(
       cache: "no-store",
     });
 
+  try {
+    let response = await sendRequest();
+
     if (response.status === 429) {
-      await waitForDelay(retryDelayMs, deadline.signal);
-      response = await fetchImpl(OPENROUTER_API_URL, {
-        method: "POST",
-        headers: requestHeaders,
-        body: requestBody,
-        signal: deadline.signal,
-        cache: "no-store",
-      });
+      await delay(retryDelayMs, undefined, { signal: deadline.signal });
+      response = await sendRequest();
     }
 
     if (response.status === 429) {
@@ -229,11 +182,9 @@ export async function requestDigitalTwinReply(
       );
     }
 
-    const firstChoice = parsed.data.choices[0];
-    const replyText = firstChoice
-      ? extractReplyText(firstChoice.message.content)
-      : "";
-
+    const replyText = extractReplyText(
+      parsed.data.choices[0]?.message.content ?? null,
+    );
     if (replyText.length === 0) {
       throw new OpenRouterError(
         "invalid-response",

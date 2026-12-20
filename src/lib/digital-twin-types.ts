@@ -39,11 +39,7 @@ export function trimConversationHistory(
   const selected: ChatMessageInput[] = [];
   let charCount = 0;
 
-  for (let index = recent.length - 1; index >= 0; index -= 1) {
-    const entry = recent[index];
-    if (!entry) {
-      continue;
-    }
+  for (const entry of recent.reverse()) {
     const content =
       entry.role === "assistant"
         ? clampAssistantReply(entry.content)

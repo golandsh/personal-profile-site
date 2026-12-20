@@ -9,6 +9,7 @@ import {
   X,
 } from "lucide-react";
 import { type MouseEvent, type ReactElement, useId, useRef } from "react";
+import { TechList } from "@/components/TechList";
 import { isExternalHttpUrl } from "@/lib/safe-url";
 import type { PortfolioProject } from "@/types/profile";
 
@@ -194,19 +195,9 @@ export function PortfolioCard({ project }: PortfolioCardProps): ReactElement {
           </p>
         </div>
 
-        <ul
-          aria-label={`Stack for ${project.title}`}
-          className="mt-5 flex flex-wrap gap-2"
-        >
-          {project.stack.map((tech) => (
-            <li
-              key={tech}
-              className="border border-[var(--surface-hairline)] bg-[var(--surface-panel)] px-2.5 py-1 font-mono text-[11px] text-[var(--ink-secondary)]"
-            >
-              {tech}
-            </li>
-          ))}
-        </ul>
+        <div className="mt-5">
+          <TechList label={`Stack for ${project.title}`} items={project.stack} />
+        </div>
       </div>
 
       <footer className="mt-6 border-t border-[var(--surface-hairline)] pt-4">

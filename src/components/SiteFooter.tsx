@@ -2,6 +2,20 @@ import Link from "next/link";
 import type { ReactElement } from "react";
 import { PROFILE } from "@/data/profile";
 
+const LINK_CLASS = "py-2 transition-colors hover:text-[var(--accent-ink)]";
+
+const PAGE_LINKS = [
+  { label: "About", href: "/#about" },
+  { label: "Career", href: "/#career" },
+  { label: "Portfolio", href: "/portfolio" },
+  { label: "Private Life", href: "/private-life" },
+] as const;
+
+const SOCIAL_LINKS = [
+  { label: "GitHub", href: PROFILE.githubUrl },
+  { label: "LinkedIn", href: PROFILE.linkedinUrl },
+] as const;
+
 export function SiteFooter(): ReactElement {
   return (
     <footer className="border-t border-[var(--surface-hairline)] bg-[var(--surface-footer)] py-10">
@@ -22,51 +36,27 @@ export function SiteFooter(): ReactElement {
 
         <nav aria-label="Footer">
           <ul className="flex flex-wrap items-center gap-x-5 gap-y-2 font-mono text-xs uppercase tracking-[0.12em] text-[var(--ink-muted)]">
+            {PAGE_LINKS.map(({ label, href }) => (
+              <li key={label}>
+                <Link href={href} className={LINK_CLASS}>
+                  {label}
+                </Link>
+              </li>
+            ))}
+            {SOCIAL_LINKS.map(({ label, href }) => (
+              <li key={label}>
+                <a
+                  href={href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={LINK_CLASS}
+                >
+                  {label}
+                </a>
+              </li>
+            ))}
             <li>
-              <Link href="/#about" className="py-2 transition-colors hover:text-[var(--accent-ink)]">
-                About
-              </Link>
-            </li>
-            <li>
-              <Link href="/#career" className="py-2 transition-colors hover:text-[var(--accent-ink)]">
-                Career
-              </Link>
-            </li>
-            <li>
-              <Link href="/portfolio" className="py-2 transition-colors hover:text-[var(--accent-ink)]">
-                Portfolio
-              </Link>
-            </li>
-            <li>
-              <Link href="/private-life" className="py-2 transition-colors hover:text-[var(--accent-ink)]">
-                Private Life
-              </Link>
-            </li>
-            <li>
-              <a
-                href={PROFILE.githubUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="py-2 transition-colors hover:text-[var(--accent-ink)]"
-              >
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a
-                href={PROFILE.linkedinUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="py-2 transition-colors hover:text-[var(--accent-ink)]"
-              >
-                LinkedIn
-              </a>
-            </li>
-            <li>
-              <a
-                href={`mailto:${PROFILE.email}`}
-                className="py-2 transition-colors hover:text-[var(--accent-ink)]"
-              >
+              <a href={`mailto:${PROFILE.email}`} className={LINK_CLASS}>
                 Email
               </a>
             </li>

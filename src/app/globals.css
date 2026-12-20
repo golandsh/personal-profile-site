@@ -271,11 +271,6 @@ body {
   );
 }
 
-.dossier-card-grid {
-  display: grid;
-  gap: 1rem;
-}
-
 @container (min-width: 30rem) {
   .dossier-card-split {
     display: grid;

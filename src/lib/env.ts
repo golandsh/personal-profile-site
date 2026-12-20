@@ -2,7 +2,6 @@ import "server-only";
 import { z } from "zod";
 
 const ApiKeySchema = z.string().trim().min(1);
-const ModelNameSchema = z.string().trim().min(1);
 
 const HttpUrlSchema = z
   .string()
@@ -24,6 +23,8 @@ const HttpsOrLocalUrlSchema = z
       value.startsWith("http://127.0.0.1"),
     { message: "Webhook URL must use https:// (or localhost in development)" },
   );
+
+const DEFAULT_SITE_URL = "http://localhost:3000";
 
 export const DEFAULT_GEMINI_MODEL = "gemini-3.8-flash";
 
@@ -53,14 +54,12 @@ export class MissingEnvError extends Error {
 
 export function getActiveLlmProvider(): LlmProvider {
   const configured = process.env.LLM_PROVIDER?.trim().toLowerCase();
-  if (configured === "gemini") {
-    return "gemini";
-  }
-  if (configured === "n8n") {
-    return "n8n";
-  }
-  if (configured === "openrouter") {
-    return "openrouter";
+  if (
+    configured === "gemini" ||
+    configured === "n8n" ||
+    configured === "openrouter"
+  ) {
+    return configured;
   }
   if (process.env.CHAT_MODEL_API_KEY?.trim()) {
     return "gemini";
@@ -77,12 +76,9 @@ export function getGeminiEnv(): GeminiEnv {
     throw new MissingEnvError("CHAT_MODEL_API_KEY is not configured");
   }
 
-  const rawModel = process.env.CHAT_MODEL_NAME?.trim();
-  const modelResult = ModelNameSchema.safeParse(rawModel);
-
   return {
     apiKey: apiKeyResult.data,
-    model: modelResult.success ? modelResult.data : DEFAULT_GEMINI_MODEL,
+    model: process.env.CHAT_MODEL_NAME?.trim() || DEFAULT_GEMINI_MODEL,
   };
 }
 
@@ -92,15 +88,9 @@ export function getOpenRouterEnv(): OpenRouterEnv {
     throw new MissingEnvError("OPENROUTER_API_KEY is not configured");
   }
 
-  const rawSiteUrl = process.env.OPENROUTER_SITE_URL?.trim();
-  if (!rawSiteUrl) {
-    return {
-      apiKey: apiKeyResult.data,
-      siteUrl: "http://localhost:3000",
-    };
-  }
-
-  const siteUrlResult = HttpUrlSchema.safeParse(rawSiteUrl);
+  const siteUrlResult = HttpUrlSchema.safeParse(
+    process.env.OPENROUTER_SITE_URL?.trim() || DEFAULT_SITE_URL,
+  );
   if (!siteUrlResult.success) {
     throw new MissingEnvError("OPENROUTER_SITE_URL is invalid");
   }
@@ -119,14 +109,11 @@ export function getN8nEnv(): N8nEnv {
     throw new MissingEnvError("N8N_WEBHOOK_URL is not configured or invalid");
   }
 
-  const rawSecret = process.env.N8N_WEBHOOK_SECRET?.trim();
   return {
     webhookUrl: webhookResult.data,
-    webhookSecret: rawSecret && rawSecret.length > 0 ? rawSecret : null,
+    webhookSecret: process.env.N8N_WEBHOOK_SECRET?.trim() || null,
   };
 }
-
-const DEFAULT_SITE_URL = "http://localhost:3000";
 
 /**
  * Public origin for canonical and social-preview URLs. `SITE_URL` wins;

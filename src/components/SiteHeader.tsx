@@ -9,15 +9,14 @@ import { ThemeToggle } from "@/components/ThemeToggle";
 interface NavItem {
   readonly label: string;
   readonly href: string;
-  readonly matchPath?: string;
 }
 
 const NAV_ITEMS: readonly NavItem[] = [
   { label: "About", href: "/#about" },
   { label: "Career", href: "/#career" },
   { label: "Stack", href: "/#capabilities" },
-  { label: "Portfolio", href: "/portfolio", matchPath: "/portfolio" },
-  { label: "Private Life", href: "/private-life", matchPath: "/private-life" },
+  { label: "Portfolio", href: "/portfolio" },
+  { label: "Private Life", href: "/private-life" },
   { label: "Contact", href: "/#contact" },
 ];
 
@@ -53,13 +52,6 @@ export function SiteHeader({
     };
   }, [mobileMenuOpen]);
 
-  const isCurrentRoute = (item: NavItem): boolean => {
-    if (!item.matchPath) {
-      return false;
-    }
-    return pathname === item.matchPath;
-  };
-
   return (
     <header className="sticky top-0 z-50 border-b border-[var(--surface-hairline)] bg-[var(--surface-header)] backdrop-blur-md">
       <div className="mx-auto flex h-18 max-w-6xl items-center justify-between gap-6 px-5 sm:px-8">
@@ -80,7 +72,7 @@ export function SiteHeader({
           <nav aria-label="Primary">
             <ul className="flex items-center gap-1">
               {NAV_ITEMS.map((item) => {
-                const active = isCurrentRoute(item);
+                const active = pathname === item.href;
                 return (
                   <li key={item.href}>
                     <Link
@@ -133,7 +125,7 @@ export function SiteHeader({
         >
           <ul className="flex flex-col gap-1">
             {NAV_ITEMS.map((item) => {
-              const active = isCurrentRoute(item);
+              const active = pathname === item.href;
               return (
                 <li key={item.href}>
                   <Link

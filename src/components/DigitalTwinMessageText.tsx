@@ -2,34 +2,17 @@ import { Fragment, type ReactElement, type ReactNode } from "react";
 
 const BULLET_PREFIX = /^(?:[-*•])\s+/;
 
+/** Splitting on a capture group puts the bold text at every odd index. */
 function renderInlineBold(text: string): ReactNode[] {
-  const nodes: ReactNode[] = [];
-  let lastIndex = 0;
-
-  for (const match of text.matchAll(/\*\*([^*]+)\*\*/g)) {
-    const matchIndex = match.index;
-    if (matchIndex > lastIndex) {
-      nodes.push(text.slice(lastIndex, matchIndex));
-    }
-    const boldText = match[1];
-    if (boldText) {
-      nodes.push(
-        <strong
-          key={`b-${matchIndex}`}
-          className="font-semibold text-[var(--ink-primary)]"
-        >
-          {boldText}
-        </strong>,
-      );
-    }
-    lastIndex = matchIndex + match[0].length;
-  }
-
-  if (lastIndex < text.length) {
-    nodes.push(text.slice(lastIndex));
-  }
-
-  return nodes.length > 0 ? nodes : [text];
+  return text.split(/\*\*([^*]+)\*\*/).map((part, index) =>
+    index % 2 === 1 ? (
+      <strong key={index} className="font-semibold text-[var(--ink-primary)]">
+        {part}
+      </strong>
+    ) : (
+      part
+    ),
+  );
 }
 
 interface DigitalTwinMessageTextProps {

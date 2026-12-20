@@ -1,7 +1,7 @@
-import { ArrowLeft, ArrowUpRight, Layers } from "lucide-react";
+import { ArrowUpRight, Layers } from "lucide-react";
 import type { Metadata } from "next";
-import Link from "next/link";
 import type { ReactElement } from "react";
+import { BackToProfileLink } from "@/components/BackToProfileLink";
 import { PortfolioArchive } from "@/components/PortfolioArchive";
 import { PORTFOLIO_PROJECTS } from "@/data/portfolio";
 import { PROFILE } from "@/data/profile";
@@ -17,15 +17,7 @@ export default function PortfolioPage(): ReactElement {
   return (
     <div className="py-16 sm:py-24">
       <div className="mx-auto max-w-6xl px-5 sm:px-8">
-        <div className="mb-8">
-          <Link
-            href="/"
-            className="inline-flex min-h-11 items-center gap-2 font-mono text-xs uppercase tracking-[0.16em] text-[var(--ink-secondary)] transition-colors hover:text-[var(--accent-ink)]"
-          >
-            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-            <span>Back to Profile</span>
-          </Link>
-        </div>
+        <BackToProfileLink />
 
         <header className="mb-12 border-b border-[var(--surface-hairline)] pb-10">
           <div className="mb-4 inline-flex items-center gap-2.5 border border-[var(--accent-ink)]/35 bg-[var(--accent-soft)] px-3 py-1 font-mono text-xs uppercase tracking-[0.18em] text-[var(--accent-ink-strong)]">

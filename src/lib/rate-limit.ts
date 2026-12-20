@@ -93,11 +93,7 @@ export function createRateLimiter(config: RateLimitConfig): RateLimiter {
 }
 
 function normalizeIpCandidate(rawValue: string | null): string | null {
-  const trimmed = rawValue?.trim();
-  if (!trimmed) {
-    return null;
-  }
-  return trimmed.slice(0, MAX_KEY_LENGTH);
+  return rawValue?.trim().slice(0, MAX_KEY_LENGTH) || null;
 }
 
 /**
@@ -106,25 +102,15 @@ function normalizeIpCandidate(rawValue: string | null): string | null {
  * `cf-connecting-ip` is ignored: without Cloudflare in front, clients can set it.
  */
 export function extractClientKey(headers: Headers): string {
-  const trustedSingleIp =
+  const rightmostForwardedIp = headers
+    .get("x-forwarded-for")
+    ?.split(",")
+    .findLast((part) => part.trim().length > 0);
+
+  return (
     normalizeIpCandidate(headers.get("x-vercel-forwarded-for")) ??
-    normalizeIpCandidate(headers.get("x-real-ip"));
-
-  if (trustedSingleIp) {
-    return trustedSingleIp;
-  }
-
-  const forwardedFor = headers.get("x-forwarded-for");
-  if (forwardedFor) {
-    const parts = forwardedFor
-      .split(",")
-      .map((part) => part.trim())
-      .filter((part) => part.length > 0);
-    const rightmost = parts[parts.length - 1];
-    if (rightmost) {
-      return rightmost.slice(0, MAX_KEY_LENGTH);
-    }
-  }
-
-  return "anonymous";
+    normalizeIpCandidate(headers.get("x-real-ip")) ??
+    normalizeIpCandidate(rightmostForwardedIp ?? null) ??
+    "anonymous"
+  );
 }

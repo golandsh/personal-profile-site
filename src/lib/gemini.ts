@@ -2,8 +2,11 @@ import "server-only";
 import { GoogleGenAI, type Content } from "@google/genai";
 import { z } from "zod";
 import { buildDigitalTwinSystemPrompt } from "@/lib/digital-twin-prompt";
-import type { ChatMessageInput } from "@/lib/digital-twin-schema";
-import { MissingEnvError, getGeminiEnv } from "@/lib/env";
+import type {
+  ChatMessageInput,
+  DigitalTwinSuccess,
+} from "@/lib/digital-twin-types";
+import { getGeminiEnv, type GeminiEnv } from "@/lib/env";
 import {
   ProviderError,
   type ProviderErrorDetails,
@@ -36,11 +39,6 @@ export class GeminiError extends ProviderError<GeminiErrorCode> {
   ) {
     super("GeminiError", code, message, details);
   }
-}
-
-export interface GeminiReply {
-  readonly reply: string;
-  readonly model: string;
 }
 
 /** The subset of the SDK response this module relies on. */
@@ -173,20 +171,14 @@ function extractReply(response: GeminiResponse): string {
 export async function requestGeminiDigitalTwinReply(
   messages: readonly ChatMessageInput[],
   options: RequestGeminiOptions = {},
-): Promise<GeminiReply> {
-  let env: { readonly apiKey: string; readonly model: string };
+): Promise<DigitalTwinSuccess> {
+  let env: GeminiEnv;
   try {
     env = getGeminiEnv();
-  } catch (error: unknown) {
-    if (error instanceof MissingEnvError) {
-      throw new GeminiError(
-        "missing-api-key",
-        "Digital Twin service is not configured.",
-      );
-    }
+  } catch {
     throw new GeminiError(
-      "upstream-error",
-      "Unable to initialize Digital Twin service.",
+      "missing-api-key",
+      "Digital Twin service is not configured.",
     );
   }
 

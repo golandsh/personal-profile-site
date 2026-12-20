@@ -11,7 +11,6 @@ import {
   type FormEvent,
   type KeyboardEvent,
   type ReactElement,
-  useCallback,
   useEffect,
   useId,
   useRef,
@@ -24,9 +23,7 @@ import {
   useDigitalTwinAvailability,
 } from "@/lib/digital-twin-availability";
 import {
-  MAX_CONVERSATION_MESSAGES,
   MAX_MESSAGE_LENGTH,
-  MAX_TOTAL_CONVERSATION_CHARS,
   SUGGESTED_PROMPTS,
   isDigitalTwinError,
   isDigitalTwinSuccess,
@@ -42,6 +39,9 @@ export interface DigitalTwinChatProps {
   readonly monogram: string;
   readonly name: string;
 }
+
+const HEADER_BUTTON_CLASS =
+  "inline-flex min-h-11 min-w-11 items-center justify-center border border-[var(--surface-hairline)] bg-[var(--surface-chip)] text-[var(--ink-secondary)] transition-colors hover:border-[var(--accent-ink)] hover:text-[var(--accent-ink)]";
 
 let messageCounter = 0;
 
@@ -85,13 +85,9 @@ export function DigitalTwinChat({
   const wasOpenRef = useRef<boolean>(false);
   const wasLoadingRef = useRef<boolean>(false);
 
-  const closePanel = useCallback((): void => {
+  const closePanel = (): void => {
     setIsOpen(false);
-  }, []);
-
-  const openPanel = useCallback((): void => {
-    setIsOpen(true);
-  }, []);
+  };
 
   useEffect(() => {
     const controller = new AbortController();
@@ -103,15 +99,9 @@ export function DigitalTwinChat({
           signal: controller.signal,
           cache: "no-store",
         });
-        if (controller.signal.aborted) {
-          return;
-        }
-        if (!response.ok) {
-          setIsOpen(false);
-          setDigitalTwinAvailability(false);
-          return;
-        }
-        const payload: unknown = await response.json().catch(() => null);
+        const payload: unknown = response.ok
+          ? await response.json().catch(() => null)
+          : { available: false };
         if (controller.signal.aborted) {
           return;
         }
@@ -192,116 +182,106 @@ export function DigitalTwinChat({
     };
   }, []);
 
-  const sendMessage = useCallback(
-    async (rawText: string): Promise<void> => {
-      const trimmed = rawText.trim();
-      if (trimmed.length === 0 || isLoading) {
+  const sendMessage = async (rawText: string): Promise<void> => {
+    const trimmed = rawText.trim();
+    if (trimmed.length === 0 || isLoading) {
+      return;
+    }
+
+    if (trimmed.length > MAX_MESSAGE_LENGTH) {
+      setErrorMessage(
+        `Questions are limited to ${MAX_MESSAGE_LENGTH} characters.`,
+      );
+      return;
+    }
+
+    abortControllerRef.current?.abort();
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
+
+    const nextMessages: readonly ChatMessage[] = [
+      ...messages,
+      { id: createMessageId("user"), role: "user", content: trimmed },
+    ];
+
+    setMessages(nextMessages);
+    setInputValue("");
+    setErrorMessage(null);
+    setLastFailedPrompt(null);
+    setIsLoading(true);
+
+    /** Shows the error and puts the question back in the input for a retry. */
+    const failWith = (message: string): void => {
+      setErrorMessage(message);
+      setLastFailedPrompt(trimmed);
+      setInputValue(trimmed);
+      setMessages(messages);
+    };
+
+    try {
+      const response = await fetch("/api/digital-twin", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          messages: trimConversationHistory(nextMessages),
+        }),
+        signal: controller.signal,
+      });
+
+      const rawJson: unknown = await response.json().catch(() => null);
+      if (controller.signal.aborted) {
         return;
       }
 
-      if (trimmed.length > MAX_MESSAGE_LENGTH) {
-        setErrorMessage(
-          `Questions are limited to ${MAX_MESSAGE_LENGTH} characters.`,
+      // 503 means the service is not configured. 502 and 504 are temporary,
+      // so they fall through to the error message with Retry.
+      if (response.status === 503) {
+        setIsOpen(false);
+        setDigitalTwinAvailability(false);
+        return;
+      }
+
+      if (!response.ok) {
+        failWith(
+          isDigitalTwinError(rawJson)
+            ? rawJson.error
+            : "The Digital Twin could not answer right now. Please try again.",
         );
         return;
       }
 
-      abortControllerRef.current?.abort();
-      const controller = new AbortController();
-      abortControllerRef.current = controller;
+      if (!isDigitalTwinSuccess(rawJson)) {
+        failWith(
+          "Received an unexpected response from the Digital Twin. Please try again.",
+        );
+        return;
+      }
 
-      const userMessage: ChatMessage = {
-        id: createMessageId("user"),
-        role: "user",
-        content: trimmed,
-      };
-
-      const nextMessages = [...messages, userMessage];
-      const payloadMessages = trimConversationHistory(
-        nextMessages,
-        MAX_CONVERSATION_MESSAGES,
-        MAX_TOTAL_CONVERSATION_CHARS,
-      );
-
-      setMessages(nextMessages);
-      setInputValue("");
-      setErrorMessage(null);
-      setLastFailedPrompt(null);
-      setIsLoading(true);
-
-      try {
-        const response = await fetch("/api/digital-twin", {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({ messages: payloadMessages }),
-          signal: controller.signal,
-        });
-
-        const rawJson: unknown = await response.json().catch(() => null);
-        if (controller.signal.aborted) {
-          return;
-        }
-
-        if (!response.ok) {
-          // 503 means the service is not configured. 502 and 504 are temporary,
-          // so they fall through to the error message with Retry.
-          if (response.status === 503) {
-            setIsOpen(false);
-            setDigitalTwinAvailability(false);
-            return;
-          }
-          setErrorMessage(
-            isDigitalTwinError(rawJson)
-              ? rawJson.error
-              : "The Digital Twin could not answer right now. Please try again.",
-          );
-          setLastFailedPrompt(trimmed);
-          setInputValue(trimmed);
-          setMessages(messages);
-          return;
-        }
-
-        if (!isDigitalTwinSuccess(rawJson)) {
-          setErrorMessage(
-            "Received an unexpected response from the Digital Twin. Please try again.",
-          );
-          setLastFailedPrompt(trimmed);
-          setInputValue(trimmed);
-          setMessages(messages);
-          return;
-        }
-
-        const assistantMessage: ChatMessage = {
+      setMessages([
+        ...nextMessages,
+        {
           id: createMessageId("assistant"),
           role: "assistant",
           content: rawJson.reply,
-        };
-
-        setMessages([...nextMessages, assistantMessage]);
-      } catch (error: unknown) {
-        if (
-          controller.signal.aborted ||
-          (error instanceof Error && error.name === "AbortError")
-        ) {
-          return;
-        }
-        setErrorMessage(
-          "Network error reaching the Digital Twin. Please try again.",
-        );
-        setLastFailedPrompt(trimmed);
-        setInputValue(trimmed);
-        setMessages(messages);
-      } finally {
-        if (abortControllerRef.current === controller) {
-          abortControllerRef.current = null;
-          setIsLoading(false);
-        }
+        },
+      ]);
+    } catch (error: unknown) {
+      if (
+        controller.signal.aborted ||
+        (error instanceof Error && error.name === "AbortError")
+      ) {
+        return;
       }
-    },
-    [isLoading, messages],
-  );
+      failWith("Network error reaching the Digital Twin. Please try again.");
+    } finally {
+      if (abortControllerRef.current === controller) {
+        abortControllerRef.current = null;
+        setIsLoading(false);
+      }
+    }
+  };
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>): void => {
     event.preventDefault();
@@ -345,7 +325,7 @@ export function DigitalTwinChat({
         hidden={isOpen}
         aria-expanded={isOpen}
         aria-controls={panelId}
-        onClick={isOpen ? closePanel : openPanel}
+        onClick={() => setIsOpen(true)}
         className={`twin-launcher corner-accent min-h-13 items-center gap-3 border border-[var(--accent-ink)]/55 bg-[var(--surface-elevated)] px-4 py-2.5 text-left text-[var(--ink-primary)] shadow-[0_18px_50px_-14px_rgba(0,0,0,0.45)] backdrop-blur-md transition-colors hover:border-[var(--accent-ink)] ${
           isOpen ? "hidden" : "inline-flex"
         }`}
@@ -398,7 +378,7 @@ export function DigitalTwinChat({
                 type="button"
                 onClick={handleReset}
                 aria-label="Reset conversation"
-                className="inline-flex min-h-11 min-w-11 items-center justify-center border border-[var(--surface-hairline)] bg-[var(--surface-chip)] text-[var(--ink-secondary)] transition-colors hover:border-[var(--accent-ink)] hover:text-[var(--accent-ink)]"
+                className={HEADER_BUTTON_CLASS}
               >
                 <RotateCcw className="h-4 w-4" aria-hidden="true" />
               </button>
@@ -407,7 +387,7 @@ export function DigitalTwinChat({
               type="button"
               onClick={closePanel}
               aria-label="Close Digital Twin chat"
-              className="inline-flex min-h-11 min-w-11 items-center justify-center border border-[var(--surface-hairline)] bg-[var(--surface-chip)] text-[var(--ink-secondary)] transition-colors hover:border-[var(--accent-ink)] hover:text-[var(--accent-ink)]"
+              className={HEADER_BUTTON_CLASS}
             >
               <X className="h-4 w-4" aria-hidden="true" />
             </button>

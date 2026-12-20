@@ -28,11 +28,7 @@ export function CopyEmailButton({ email }: CopyEmailButtonProps): ReactElement {
     }
 
     try {
-      if (typeof navigator === "undefined" || !navigator.clipboard) {
-        setCopyState("failed");
-        return;
-      }
-
+      // `navigator.clipboard` is missing on insecure origins; that throws into the catch.
       await navigator.clipboard.writeText(email);
       setCopyState("copied");
       resetTimerRef.current = window.setTimeout(() => {

@@ -19,7 +19,7 @@ import {
   MAX_CONVERSATION_MESSAGES,
   MAX_MESSAGE_LENGTH,
   MAX_REQUEST_BODY_BYTES,
-} from "@/lib/digital-twin-schema";
+} from "@/lib/digital-twin-types";
 import type * as GeminiModule from "@/lib/gemini";
 import { GeminiError, requestGeminiDigitalTwinReply } from "@/lib/gemini";
 import type * as N8nModule from "@/lib/n8n";

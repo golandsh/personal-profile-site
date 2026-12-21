@@ -1,10 +1,7 @@
 import "server-only";
-import { z } from "zod";
-import { getSiteUrl } from "@/lib/env";
-import {
-  ProfileApiResponseSchema,
-  type ProfileApiResponse,
-} from "@/lib/profile-api";
+import {z} from "zod";
+import {getSiteUrl} from "@/lib/env";
+import {type ProfileApiResponse, ProfileApiResponseSchema,} from "@/lib/profile-api";
 
 export const MCP_SERVER_INFO = {
   name: "shlomi-goland-profile",
@@ -209,8 +206,7 @@ function selectToolPayload(
         contact: data.contact,
       };
     default: {
-      const exhaustive: never = toolName;
-      throw new Error(`Unhandled MCP tool: ${String(exhaustive)}`);
+      throw new Error(`Unhandled MCP tool: ${String(toolName)}`);
     }
   }
 }

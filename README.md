@@ -21,7 +21,56 @@ pnpm test          # Vitest unit & component suite
 - [`src/app/page.tsx`](./src/app/page.tsx) — Main profile (`About`, `Career`, `Stack`, `Portfolio`, `Contact`).
 - [`src/app/portfolio/page.tsx`](./src/app/portfolio/page.tsx) — Dedicated filterable portfolio archive.
 - [`src/app/api/digital-twin/route.ts`](./src/app/api/digital-twin/route.ts) — Server-only Gemini chat endpoint (`@google/genai`) powering the floating Digital Twin concierge.
+- [`src/app/api/profile/route.ts`](./src/app/api/profile/route.ts) — Parameterless public REST API returning career details, stack, portfolio, and contact info.
+- [`src/app/api/mcp/route.ts`](./src/app/api/mcp/route.ts) — Stateless Streamable HTTP MCP server exposing profile tools and resources backed by `GET /api/profile`.
 - [`GEMINI.md`](./GEMINI.md) & [`.agents/skills/`](./.agents/skills/) — Engineering rules and single-skill verification workflows (`unit-testing`, `security-audit`, `code-review`).
+
+## Public Profile API & MCP Server
+
+Use these endpoints to let external applications or AI agents read verified profile data (career details, stack, portfolio, and contact info).
+
+| Interface | Local URL | Production URL |
+| :--- | :--- | :--- |
+| **Profile REST API (`GET`)** | `http://localhost:3000/api/profile` | `https://personal-profile-site-eight.vercel.app/api/profile` |
+| **MCP Server (`POST`, Streamable HTTP)** | `http://localhost:3000/api/mcp` | `https://personal-profile-site-eight.vercel.app/api/mcp` |
+
+### Profile REST API
+
+`GET /api/profile` takes **no parameters** and returns JSON with top-level keys: `profile`, `contact`, `career`, `stack`, and `portfolio`.
+
+```sh
+curl http://localhost:3000/api/profile
+```
+
+### MCP Server
+
+The MCP server uses the stateless **Streamable HTTP** transport (`POST /api/mcp`, JSON-RPC 2.0) and fetches its data directly from `GET /api/profile` (using `SITE_URL`, or `VERCEL_PROJECT_PRODUCTION_URL` on Vercel, defaulting to `http://localhost:3000`).
+
+**Available Tools (all accept no arguments):**
+
+- `get_profile_data` — Full profile dossier (`profile`, `contact`, `career`, `stack`, `portfolio`).
+- `get_career_details` — Career timeline, metrics, architectural pillars, and education.
+- `get_portfolio` — Portfolio projects, impact summaries, architecture highlights, and stacks.
+- `get_tech_stack` — Technical capabilities and stack grouped by domain.
+- `get_contact_info` — Email, LinkedIn, GitHub, location, and availability status.
+
+**Available Resource:**
+
+- `profile://shlomi-goland/dossier` (`application/json`) — Complete profile payload from `GET /api/profile`.
+
+**Example MCP Client Configuration:**
+
+```json
+{
+  "mcpServers": {
+    "shlomi-goland-profile": {
+      "url": "https://personal-profile-site-eight.vercel.app/api/mcp"
+    }
+  }
+}
+```
+
+Use `http://localhost:3000/api/mcp` while running `pnpm dev`.
 
 ## Environment
 
